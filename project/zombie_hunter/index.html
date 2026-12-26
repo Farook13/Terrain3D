@@ -29,7 +29,16 @@
   #hudLeft { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 8px; }
   #minimapWrap { padding: 6px; width: fit-content; }
   #minimap { display: block; width: 132px; height: 132px; border-radius: 9px; }
-  @media (orientation: portrait) { #minimap { width: 104px; height: 104px; } }
+  @media (orientation: portrait) {
+    #minimap { width: 86px; height: 65px; }
+    #hpPanel { width: 124px; }
+    #hudCenter { width: 30vw; }
+    #wavePanel { min-width: 0; padding: 5px 8px; }
+    #waveText { font-size: 19px; }
+    #scorePanel, #ammoPanel { min-width: 96px; padding: 6px 10px; }
+    #scoreText { font-size: 19px; }
+    #ammoText { font-size: 21px; }
+  }
   #hpPanel { padding: 9px 12px 10px; width: 172px; }
   @media (orientation: portrait) { #hpPanel { width: 132px; } }
   .label { font-size: 9.5px; letter-spacing: .22em; font-weight: 800; opacity: .72; display: flex; justify-content: space-between; }
@@ -353,132 +362,382 @@ function cracks(g, w, h, n, color) {
   }
 }
 const TEX = {};
+function blob(g, w, h, x, y, rx, ry, rot) {
+  const xs = [x], ys = [y];
+  if (x < rx) { xs.push(x + w, x - w); }
+  if (x > w - rx) { xs.push(x - w, x + w); }
+  if (y < ry) { ys.push(y + h, y - h); }
+  if (y > h - ry) { ys.push(y - h, y + h); }
+  for (const xx of xs) for (const yy of ys) {
+    g.beginPath(); g.ellipse(xx, yy, rx, ry, rot, 0, TAU); g.fill();
+  }
+}
+function blotches(g, w, h, n, cols, rmin, rmax, alpha) {
+  for (let i = 0; i < n; i++) {
+    g.globalAlpha = alpha * rand(0.45, 1.15);
+    g.fillStyle = cols[randi(0, cols.length - 1)];
+    const r = rand(rmin, rmax);
+    blob(g, w, h, Math.random() * w, Math.random() * h, r, r * rand(0.4, 1), rand(0, TAU));
+  }
+  g.globalAlpha = 1;
+}
+function grain(g, w, h, n, cols, smin, smax, alpha) {
+  for (let i = 0; i < n; i++) {
+    g.globalAlpha = alpha * rand(0.4, 1.1);
+    g.fillStyle = cols[randi(0, cols.length - 1)];
+    const sz = rand(smin, smax);
+    blob(g, w, h, Math.random() * w, Math.random() * h, sz, sz * rand(0.5, 1), rand(0, TAU));
+  }
+  g.globalAlpha = 1;
+}
+function crackLines(g, w, h, n, color, lw, maxLen) {
+  g.strokeStyle = color; g.lineWidth = lw; g.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    let x = Math.random() * w, y = Math.random() * h;
+    const steps = randi(3, 7);
+    g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < steps; k++) {
+      x += rand(-maxLen, maxLen); y += rand(-maxLen * 0.6, maxLen * 0.6);
+      g.lineTo(x, y);
+    }
+    g.stroke();
+    if (Math.random() < 0.5) { // branch
+      g.beginPath(); g.moveTo(x, y);
+      g.lineTo(x + rand(-maxLen, maxLen), y + rand(-maxLen, maxLen));
+      g.stroke();
+    }
+  }
+}
+function scratchLines(g, w, h, n, color, lw, len) {
+  g.strokeStyle = color; g.lineWidth = lw; g.lineCap = 'round';
+  for (let i = 0; i < n; i++) {
+    const x = Math.random() * w, y = Math.random() * h, a = rand(0, TAU), l = rand(len * 0.3, len);
+    g.globalAlpha = rand(0.25, 0.8);
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  g.globalAlpha = 1;
+}
+function normalFromTex(tex, strength) {
+  const src = tex.image, w = src.width, h = src.height;
+  const sd = src.getContext('2d').getImageData(0, 0, w, h).data;
+  const lum = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    lum[i] = (sd[i * 4] * 0.299 + sd[i * 4 + 1] * 0.587 + sd[i * 4 + 2] * 0.114) / 255;
+  }
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  const og = out.getContext('2d');
+  const od = og.createImageData(w, h);
+  const at = (x, y) => lum[(((y + h) % h) * w) + ((x + w) % w)];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const gx = ((at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1))
+                - (at(x - 1, y - 1) + 2 * at(x - 1, y) + at(x - 1, y + 1))) * strength;
+      const gy = ((at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1))
+                - (at(x - 1, y - 1) + 2 * at(x, y - 1) + at(x + 1, y - 1))) * strength;
+      const inv = 1 / Math.sqrt(gx * gx + gy * gy + 1);
+      const o = (y * w + x) * 4;
+      od[o] = (-gx * inv * 0.5 + 0.5) * 255;
+      od[o + 1] = (-gy * inv * 0.5 + 0.5) * 255;
+      od[o + 2] = (inv * 0.5 + 0.5) * 255;
+      od[o + 3] = 255;
+    }
+  }
+  og.putImageData(od, 0, 0);
+  const t = new THREE.CanvasTexture(out);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.copy(tex.repeat); t.offset.copy(tex.offset);
+  t.anisotropy = MAX_ANISO;
+  return t;
+}
+function roughFromTex(tex, base) {
+  const src = tex.image, w = src.width, h = src.height;
+  const sd = src.getContext('2d').getImageData(0, 0, w, h).data;
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  const og = out.getContext('2d');
+  const od = og.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) {
+    const lum = (sd[i * 4] * 0.299 + sd[i * 4 + 1] * 0.587 + sd[i * 4 + 2] * 0.114) / 255;
+    const v = clamp(base + (1 - lum) * 120, 0, 255);
+    od[i * 4] = od[i * 4 + 1] = od[i * 4 + 2] = v;
+    od[i * 4 + 3] = 255;
+  }
+  og.putImageData(od, 0, 0);
+  const t = new THREE.CanvasTexture(out);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.copy(tex.repeat); t.offset.copy(tex.offset);
+  t.anisotropy = MAX_ANISO;
+  return t;
+}
+
 TEX.dirt = canvasTex(512, 512, (g, w, h) => {
-  g.fillStyle = '#33301f'; g.fillRect(0, 0, w, h);
-  speckle(g, w, h, 900, ['#3d3823', '#2b2817', '#45402a', '#38331f', '#4a4430'], 3, 26, 0.5);
-  speckle(g, w, h, 2600, ['#55503a', '#242116', '#605a44'], 1, 3.5, 0.7);
-  speckle(g, w, h, 60, ['#57543a'], 1, 2.4, 0.5); // dry grass flecks
-}, 26, 20);
+  g.fillStyle = '#37331f'; g.fillRect(0, 0, w, h);
+  blotches(g, w, h, 260, ['#413b22', '#2e2b18', '#4a4430', '#3a3524'], 18, 90, 0.30);
+  blotches(g, w, h, 150, ['#33291b', '#453a26'], 8, 40, 0.35);          // dark soil
+  blotches(g, w, h, 90, ['#585438', '#4c4f2e'], 3, 14, 0.5);           // dry moss
+  grain(g, w, h, 5200, ['#5b563e', '#211d12', '#6b654c', '#2a2617'], 0.8, 2.6, 0.8);
+  grain(g, w, h, 700, ['#7a7663', '#8b8672', '#5d594b'], 1.2, 3.2, 0.85); // pebbles
+  g.lineCap = 'round';
+  for (let i = 0; i < 900; i++) { // dead grass strokes
+    const x = Math.random() * w, y = Math.random() * h;
+    g.strokeStyle = Math.random() < 0.6 ? 'rgba(122,112,70,0.55)' : 'rgba(66,70,40,0.6)';
+    g.lineWidth = rand(0.8, 1.6);
+    g.beginPath(); g.moveTo(x, y);
+    g.lineTo(x + rand(-3, 3), y - rand(3, 8));
+    g.stroke();
+  }
+  crackLines(g, w, h, 10, 'rgba(24,20,12,0.5)', 1.3, 26);
+}, 30, 22);
+
 TEX.asphalt = canvasTex(512, 512, (g, w, h) => {
-  g.fillStyle = '#23262b'; g.fillRect(0, 0, w, h);
-  speckle(g, w, h, 1400, ['#2b2f35', '#1c1f24', '#31363e', '#20242a'], 2, 18, 0.55);
-  speckle(g, w, h, 5000, ['#3a4048', '#15181d', '#454c55'], 0.8, 2.2, 0.8);
-  cracks(g, w, h, 22, 'rgba(8,9,11,0.65)');
-  speckle(g, w, h, 14, ['#17191d'], 18, 60, 0.35); // oil stains
+  g.fillStyle = '#24262a'; g.fillRect(0, 0, w, h);
+  blotches(g, w, h, 200, ['#2a2d33', '#1e2126', '#31353d'], 20, 110, 0.28);
+  // repair patches
+  for (let i = 0; i < 10; i++) {
+    g.globalAlpha = rand(0.18, 0.4);
+    g.fillStyle = Math.random() < 0.5 ? '#191c20' : '#2e3238';
+    const x = Math.random() * w, y = Math.random() * h, pw = rand(50, 150), ph2 = rand(30, 90);
+    for (const ox of [0, -w, w]) for (const oy of [0, -h, h]) g.fillRect(x + ox, y + oy, pw, ph2);
+  }
+  g.globalAlpha = 1;
+  grain(g, w, h, 9000, ['#3c424b', '#14171b', '#4b525d', '#20242a'], 0.7, 1.8, 0.85); // aggregate
+  blotches(g, w, h, 40, ['#101215'], 12, 44, 0.5);                                    // oil stains
+  crackLines(g, w, h, 16, 'rgba(10,11,13,0.75)', 1.6, 40);
+  crackLines(g, w, h, 10, 'rgba(150,155,165,0.20)', 1, 36);                            // crack highlights
+  g.strokeStyle = 'rgba(12,13,15,0.8)'; g.lineWidth = rand(5, 8); g.lineCap = 'round'; // tar snakes
+  for (let i = 0; i < 5; i++) {
+    let x = Math.random() * w, y = Math.random() * h;
+    g.beginPath(); g.moveTo(x, y);
+    for (let k = 0; k < 4; k++) { x += rand(-70, 90); y += rand(-30, 30); g.lineTo(x, y); }
+    g.stroke();
+  }
 });
+
 TEX.brick = canvasTex(512, 512, (g, w, h) => {
-  g.fillStyle = '#6d655a'; g.fillRect(0, 0, w, h);
-  const bh = 26, bw = 84;
+  g.fillStyle = '#756c5e'; g.fillRect(0, 0, w, h); // mortar
+  grain(g, w, h, 1500, ['#655d4f', '#877f6f'], 1, 3, 0.5);
+  const bh = 24, bw = 72;
+  const palette = ['#8a4a38', '#7d4030', '#96523e', '#6f3a2c', '#84503c', '#75463a', '#5d332a'];
   for (let y = 0, row = 0; y < h; y += bh, row++) {
     const off = (row % 2) * bw / 2;
     for (let x = -bw; x < w + bw; x += bw) {
-      const v = rand(0.75, 1.15);
-      const base = [132 * v, 74 * v, 58 * v];
-      g.fillStyle = 'rgb(' + (base[0] | 0) + ',' + (base[1] | 0) + ',' + (base[2] | 0) + ')';
-      g.fillRect(x + off + 3, y + 3, bw - 6, bh - 6);
-      g.fillStyle = 'rgba(255,255,255,0.07)';
-      g.fillRect(x + off + 3, y + 3, bw - 6, 3);
+      const bx = x + off;
+      g.fillStyle = palette[randi(0, palette.length - 1)];
+      if (Math.random() < 0.06) g.fillStyle = '#3d2c26'; // burnt brick
+      g.fillRect(bx + 2.5, y + 2.5, bw - 5, bh - 5);
+      const gr = g.createLinearGradient(0, y, 0, y + bh);
+      gr.addColorStop(0, 'rgba(255,235,210,0.16)');
+      gr.addColorStop(0.5, 'rgba(0,0,0,0)');
+      gr.addColorStop(1, 'rgba(0,0,0,0.28)');
+      g.fillStyle = gr;
+      g.fillRect(bx + 2.5, y + 2.5, bw - 5, bh - 5);
+      if (Math.random() < 0.35) { // chips / pitting
+        g.fillStyle = 'rgba(30,20,16,0.5)';
+        g.fillRect(bx + rand(6, bw - 16), y + rand(4, bh - 10), rand(3, 9), rand(2, 5));
+      }
+      if (Math.random() < 0.12) { // efflorescence
+        g.fillStyle = 'rgba(220,214,196,0.20)';
+        g.fillRect(bx + rand(4, 30), y + rand(3, 12), rand(10, 30), rand(4, 9));
+      }
     }
   }
-  speckle(g, w, h, 500, ['#000000', '#2e2a24'], 4, 30, 0.28);
-  const gr = g.createLinearGradient(0, h * 0.55, 0, h);
-  gr.addColorStop(0, 'rgba(20,18,14,0)'); gr.addColorStop(1, 'rgba(20,18,14,0.45)');
-  g.fillStyle = gr; g.fillRect(0, 0, w, h);
-});
-TEX.concrete = canvasTex(512, 512, (g, w, h) => {
-  g.fillStyle = '#76736b'; g.fillRect(0, 0, w, h);
-  speckle(g, w, h, 1800, ['#68655e', '#83807a', '#5c5953', '#8f8c84'], 2, 16, 0.5);
-  speckle(g, w, h, 300, ['#4c4a44'], 8, 46, 0.22);
-  cracks(g, w, h, 14, 'rgba(30,29,26,0.55)');
-  for (let i = 0; i < 26; i++) { // rain streaks
-    g.fillStyle = 'rgba(38,37,33,' + rand(0.08, 0.25) + ')';
-    const x = Math.random() * w;
-    g.fillRect(x, Math.random() * h * 0.4, rand(2, 7), rand(60, 240));
+  for (let i = 0; i < 30; i++) { // grime streaks
+    g.fillStyle = 'rgba(34,30,24,' + rand(0.08, 0.3) + ')';
+    g.fillRect(Math.random() * w, Math.random() * h * 0.5, rand(2, 8), rand(60, 260));
   }
-});
+  blotches(g, w, h, 40, ['#241f18'], 10, 46, 0.3);
+  const gr2 = g.createLinearGradient(0, h * 0.55, 0, h);
+  gr2.addColorStop(0, 'rgba(22,20,15,0)'); gr2.addColorStop(1, 'rgba(22,20,15,0.5)');
+  g.fillStyle = gr2; g.fillRect(0, 0, w, h);
+}, 3, 2);
+
+TEX.concrete = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#7b786f'; g.fillRect(0, 0, w, h);
+  blotches(g, w, h, 320, ['#6b6861', '#88857d', '#5d5b55', '#918e85'], 14, 80, 0.30);
+  grain(g, w, h, 6000, ['#8f8c83', '#5f5c55', '#9c9991'], 0.7, 2, 0.65);
+  g.fillStyle = 'rgba(40,39,35,0.35)';
+  for (let y = 64; y < h; y += 128) g.fillRect(0, y, w, 2.5);            // formwork seams
+  for (let x = 64; x < w; x += 128) {
+    for (let y = 32; y < h; y += 128) {                                   // tie holes
+      g.beginPath(); g.arc(x, y, 5, 0, TAU); g.fill();
+    }
+  }
+  for (let i = 0; i < 34; i++) { // rain streaks
+    g.fillStyle = 'rgba(36,35,31,' + rand(0.1, 0.3) + ')';
+    g.fillRect(Math.random() * w, Math.random() * h * 0.4, rand(2, 7), rand(70, 280));
+  }
+  blotches(g, w, h, 46, ['#45423c'], 6, 30, 0.4);                        // spalling
+  blotches(g, w, h, 60, ['#55603c'], 4, 20, 0.20);                       // algae
+  crackLines(g, w, h, 12, 'rgba(32,31,28,0.6)', 1.3, 42);
+}, 2, 2);
+
 TEX.stone = canvasTex(512, 512, (g, w, h) => {
-  g.fillStyle = '#55534d'; g.fillRect(0, 0, w, h);
-  const rows = 6;
+  g.fillStyle = '#4e4c45'; g.fillRect(0, 0, w, h);
+  const rows = 5;
   for (let r = 0; r < rows; r++) {
-    let x = -rand(0, 40);
+    let x = -rand(0, 50);
     const y = r * h / rows, rh = h / rows;
     while (x < w) {
-      const bw2 = rand(70, 150), v = rand(0.8, 1.18);
-      g.fillStyle = 'rgb(' + (118 * v | 0) + ',' + (115 * v | 0) + ',' + (104 * v | 0) + ')';
-      g.fillRect(x + 3, y + 3, bw2 - 6, rh - 6);
+      const bw2 = rand(80, 170), v = rand(0.78, 1.18);
+      const base = 'rgb(' + (122 * v | 0) + ',' + (118 * v | 0) + ',' + (106 * v | 0) + ')';
+      g.fillStyle = base;
+      g.fillRect(x + 4, y + 4, bw2 - 8, rh - 8);
+      g.fillStyle = 'rgba(255,255,255,0.13)';
+      g.fillRect(x + 4, y + 4, bw2 - 8, 5);
+      g.fillRect(x + 4, y + 4, 5, rh - 8);
+      g.fillStyle = 'rgba(0,0,0,0.28)';
+      g.fillRect(x + 4, y + rh - 10, bw2 - 8, 6);
+      g.fillRect(x + bw2 - 10, y + 4, 6, rh - 8);
+      grain(g, 0, 0, 0, [], 0, 0, 0); // no-op keep order stable
+      for (let i = 0; i < 26; i++) {
+        g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.10)';
+        g.fillRect(x + rand(8, bw2 - 12), y + rand(8, rh - 12), rand(1.5, 4), rand(1.5, 4));
+      }
       x += bw2;
     }
   }
-  speckle(g, w, h, 700, ['#3c3a35', '#6e6a60'], 2, 12, 0.4);
-});
+  blotches(g, w, h, 80, ['#4d5c35'], 4, 18, 0.28);   // moss in joints
+  blotches(g, w, h, 36, ['#2e2c28'], 8, 40, 0.3);
+  crackLines(g, w, h, 8, 'rgba(24,23,20,0.55)', 1.4, 36);
+}, 2, 1.2);
+
 TEX.wood = canvasTex(512, 512, (g, w, h) => {
-  g.fillStyle = '#6a4f33'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#684b2f'; g.fillRect(0, 0, w, h);
   const ph = 64;
   for (let y = 0; y < h; y += ph) {
-    const v = rand(0.8, 1.12);
-    g.fillStyle = 'rgb(' + (112 * v | 0) + ',' + (82 * v | 0) + ',' + (52 * v | 0) + ')';
+    const v = rand(0.78, 1.14);
+    const gr = g.createLinearGradient(0, y, 0, y + ph);
+    gr.addColorStop(0, 'rgb(' + (124 * v | 0) + ',' + (92 * v | 0) + ',' + (58 * v | 0) + ')');
+    gr.addColorStop(1, 'rgb(' + (96 * v | 0) + ',' + (68 * v | 0) + ',' + (42 * v | 0) + ')');
+    g.fillStyle = gr;
     g.fillRect(0, y + 2, w, ph - 4);
-    g.strokeStyle = 'rgba(40,26,14,0.5)'; g.lineWidth = 1.2;
-    for (let i = 0; i < 9; i++) {
-      g.beginPath();
-      const gy = y + rand(6, ph - 6);
-      g.moveTo(0, gy);
-      g.bezierCurveTo(w * 0.3, gy + rand(-4, 4), w * 0.7, gy + rand(-4, 4), w, gy);
+    for (let i = 0; i < 16; i++) { // grain
+      const gy = y + rand(5, ph - 5);
+      g.strokeStyle = Math.random() < 0.6 ? 'rgba(52,34,16,0.35)' : 'rgba(190,150,100,0.25)';
+      g.lineWidth = rand(0.8, 1.8);
+      g.beginPath(); g.moveTo(-6, gy);
+      g.bezierCurveTo(w * 0.3, gy + rand(-4, 4), w * 0.7, gy + rand(-4, 4), w + 6, gy + rand(-3, 3));
       g.stroke();
     }
-    g.fillStyle = '#241a10'; g.fillRect(0, y, w, 3);
-  }
-  speckle(g, w, h, 260, ['#3a2a18'], 2, 12, 0.3);
-});
-TEX.roof = canvasTex(512, 256, (g, w, h) => {
-  g.fillStyle = '#2c2c30'; g.fillRect(0, 0, w, h);
-  const rh = 32;
-  for (let y = 0; y < h; y += rh) {
-    const v = rand(0.8, 1.15);
-    g.fillStyle = 'rgb(' + (54 * v | 0) + ',' + (53 * v | 0) + ',' + (58 * v | 0) + ')';
-    g.fillRect(0, y, w, rh - 3);
-    g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(0, y + rh - 5, w, 5);
-    g.strokeStyle = 'rgba(0,0,0,0.35)';
-    for (let x = ((y / rh) % 2) * 24; x < w; x += 48) {
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + rh - 4); g.stroke();
+    if (Math.random() < 0.75) { // knot
+      const kx = rand(30, w - 30), ky = y + rand(16, ph - 16);
+      for (let rr2 = 9; rr2 > 1; rr2 -= 2) {
+        g.strokeStyle = 'rgba(44,28,12,0.55)'; g.lineWidth = 1.4;
+        g.beginPath(); g.ellipse(kx, ky, rr2 * 1.7, rr2, 0, 0, TAU); g.stroke();
+      }
+      g.fillStyle = '#2e1d0e';
+      g.beginPath(); g.ellipse(kx, ky, 3.4, 2, 0, 0, TAU); g.fill();
+    }
+    g.fillStyle = 'rgba(20,12,5,0.9)';
+    g.fillRect(0, y, w, 3.5);
+    const seamX = rand(0, w);
+    g.fillRect(seamX, y, 3.5, ph);
+    g.fillStyle = 'rgba(30,30,30,0.8)';
+    [10, w - 10, seamX + 12, seamX - 12].forEach(nx => {
+      if (nx > 3 && nx < w - 3) { g.beginPath(); g.arc(nx, y + ph / 2, 2.4, 0, TAU); g.fill(); }
+    });
+    if (Math.random() < 0.5) { // weathered grey patch
+      g.fillStyle = 'rgba(140,138,128,0.20)';
+      blob(g, w, h, Math.random() * w, y + ph / 2, rand(40, 120), rand(10, 22), 0);
     }
   }
-  speckle(g, w, h, 300, ['#17171a'], 3, 16, 0.35);
-});
-TEX.rust = canvasTex(512, 512, (g, w, h) => {
-  g.fillStyle = '#6e6258'; g.fillRect(0, 0, w, h);
-  speckle(g, w, h, 1600, ['#8a4a26', '#74401f', '#9c5a2e', '#4c3a2a', '#5d4c3e'], 2, 22, 0.55);
-  speckle(g, w, h, 3000, ['#a86a3a', '#3a2c20'], 0.8, 3, 0.7);
-});
-TEX.carPaint = canvasTex(512, 512, (g, w, h) => {
-  g.fillStyle = '#c9c9c9'; g.fillRect(0, 0, w, h);
-  speckle(g, w, h, 500, ['#b5b5b5', '#d7d7d7'], 4, 26, 0.4);
-  speckle(g, w, h, 900, ['#8a4a26', '#74401f', '#5d4630'], 1.5, 12, 0.5); // rust blooms
-  speckle(g, w, h, 1200, ['#a86a3a'], 0.8, 2.6, 0.6);
-  g.strokeStyle = 'rgba(240,240,240,0.5)'; g.lineWidth = 1.2; // scratches
-  for (let i = 0; i < 26; i++) {
-    const x = Math.random() * w, y = Math.random() * h;
-    g.beginPath(); g.moveTo(x, y); g.lineTo(x + rand(-60, 80), y + rand(-14, 14)); g.stroke();
+  blotches(g, w, h, 30, ['#2a1c0e'], 6, 26, 0.28);
+}, 2, 1);
+
+TEX.roof = canvasTex(512, 256, (g, w, h) => {
+  g.fillStyle = '#28282c'; g.fillRect(0, 0, w, h);
+  const rh = 36, sw = 58;
+  for (let y = 0, row = 0; y < h; y += rh, row++) {
+    const off = (row % 2) * sw / 2;
+    for (let x = -sw; x < w + sw; x += sw) {
+      const v = rand(0.75, 1.18);
+      const gr = g.createLinearGradient(0, y, 0, y + rh);
+      gr.addColorStop(0, 'rgb(' + (66 * v | 0) + ',' + (65 * v | 0) + ',' + (70 * v | 0) + ')');
+      gr.addColorStop(1, 'rgb(' + (38 * v | 0) + ',' + (38 * v | 0) + ',' + (42 * v | 0) + ')');
+      g.fillStyle = gr;
+      g.fillRect(x + off + 2, y, sw - 4, rh - 3);
+    }
+    g.fillStyle = 'rgba(0,0,0,0.6)';
+    g.fillRect(0, y + rh - 6, w, 6);
   }
-  const gr = g.createLinearGradient(0, h * 0.5, 0, h);
-  gr.addColorStop(0, 'rgba(30,24,18,0)'); gr.addColorStop(1, 'rgba(30,24,18,0.4)');
+  blotches(g, w, h, 60, ['#47552f'], 4, 20, 0.3);      // moss
+  blotches(g, w, h, 50, ['#6e4a2a'], 3, 14, 0.35);     // rust bleed
+  grain(g, w, h, 1400, ['#101013', '#55565c'], 0.8, 2.4, 0.6);
+}, 4, 2);
+
+TEX.rust = canvasTex(512, 512, (g, w, h) => {
+  const bg = g.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, '#77685c'); bg.addColorStop(1, '#66584c');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  blotches(g, w, h, 320, ['#8a4a26', '#74401f', '#9c5a2e', '#5d4630'], 4, 42, 0.5);
+  blotches(g, w, h, 160, ['#a86a3a', '#b5773f'], 2, 14, 0.55);
+  grain(g, w, h, 5200, ['#c08550', '#3a2c1e', '#8f5a30'], 0.8, 2.6, 0.7);
+  blotches(g, w, h, 260, ['#2e2118'], 1, 5, 0.65);      // pitting
+  scratchLines(g, w, h, 34, 'rgba(210,205,195,0.7)', 1.3, 90); // bare metal scratches
+  for (let i = 0; i < 22; i++) { // drip streaks
+    g.fillStyle = 'rgba(110,62,28,' + rand(0.15, 0.4) + ')';
+    g.fillRect(Math.random() * w, Math.random() * h * 0.5, rand(2, 6), rand(60, 220));
+  }
+}, 2, 2);
+
+TEX.carPaint = canvasTex(512, 512, (g, w, h) => {
+  const bg = g.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, '#d2d3d5'); bg.addColorStop(0.5, '#c2c3c6'); bg.addColorStop(1, '#b4b5b8');
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  grain(g, w, h, 2600, ['#e8e9eb', '#9fa1a6'], 0.6, 1.4, 0.5); // metallic flake
+  blotches(g, w, h, 120, ['#b9babd', '#a9aaad'], 14, 70, 0.22); // panel shading / dust
+  blotches(g, w, h, 200, ['#8a4a26', '#74401f'], 2, 18, 0.5);   // rust blooms
+  blotches(g, w, h, 90, ['#a86a3a'], 1, 7, 0.6);
+  grain(g, w, h, 1600, ['#5d3a22', '#9c6032'], 0.7, 2.2, 0.6);
+  scratchLines(g, w, h, 40, 'rgba(238,238,240,0.75)', 1.2, 110);
+  scratchLines(g, w, h, 26, 'rgba(52,44,38,0.6)', 1.4, 80);
+  for (let i = 0; i < 14; i++) { // stone chips
+    g.fillStyle = 'rgba(70,58,44,0.85)';
+    g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rand(1.5, 4), rand(1, 3), rand(0, 3), 0, TAU); g.fill();
+  }
+  const gr = g.createLinearGradient(0, h * 0.45, 0, h); // road dust low on panels
+  gr.addColorStop(0, 'rgba(52,42,30,0)');
+  gr.addColorStop(1, 'rgba(52,42,30,0.42)');
   g.fillStyle = gr; g.fillRect(0, 0, w, h);
 });
+
 TEX.sandbag = canvasTex(512, 256, (g, w, h) => {
-  g.fillStyle = '#5c5240'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#554a38'; g.fillRect(0, 0, w, h);
   const rh = 42, bw = 92;
   for (let y = 0, row = 0; y < h; y += rh, row++) {
     const off = (row % 2) * bw / 2;
     for (let x = -bw; x < w + bw; x += bw) {
-      const v = rand(0.85, 1.15);
-      g.fillStyle = 'rgb(' + (128 * v | 0) + ',' + (115 * v | 0) + ',' + (82 * v | 0) + ')';
-      g.beginPath(); g.ellipse(x + off + bw / 2, y + rh / 2, bw / 2 - 4, rh / 2 - 3, 0, 0, TAU); g.fill();
-      g.fillStyle = 'rgba(0,0,0,0.18)';
-      g.beginPath(); g.ellipse(x + off + bw / 2, y + rh / 2 + 5, bw / 2 - 8, rh / 2 - 8, 0, 0, TAU); g.fill();
+      const cx = x + off + bw / 2, cy = y + rh / 2;
+      const v = rand(0.82, 1.16);
+      const gr = g.createRadialGradient(cx, cy - 6, 4, cx, cy, bw / 2);
+      gr.addColorStop(0, 'rgb(' + (146 * v | 0) + ',' + (132 * v | 0) + ',' + (94 * v | 0) + ')');
+      gr.addColorStop(1, 'rgb(' + (96 * v | 0) + ',' + (84 * v | 0) + ',' + (58 * v | 0) + ')');
+      g.fillStyle = gr;
+      for (const ox of [0, -w, w]) {
+        g.beginPath(); g.ellipse(cx + ox, cy, bw / 2 - 4, rh / 2 - 3, 0, 0, TAU); g.fill();
+      }
+      g.strokeStyle = 'rgba(60,50,34,0.55)'; g.lineWidth = 1.6; // stitching
+      g.setLineDash([5, 4]);
+      g.beginPath(); g.ellipse(cx, cy, bw / 2 - 10, rh / 2 - 8, 0, 0, TAU); g.stroke();
+      g.setLineDash([]);
     }
   }
-  speckle(g, w, h, 800, ['#4a4130'], 1, 3, 0.5);
-});
+  grain(g, w, h, 2600, ['#6b5f45', '#3f3726'], 0.7, 2, 0.55);
+  blotches(g, w, h, 40, ['#4a3f2a'], 8, 30, 0.3);
+}, 10, 1.6);
+
+TEX.cloth = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#8a8a86'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 3) {
+    g.fillStyle = (y / 3) % 2 ? 'rgba(0,0,0,0.09)' : 'rgba(255,255,255,0.07)';
+    g.fillRect(0, y, w, 1.5);
+  }
+  for (let x = 0; x < w; x += 3) {
+    g.fillStyle = (x / 3) % 2 ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.05)';
+    g.fillRect(x, 0, 1.5, h);
+  }
+  blotches(g, w, h, 60, ['#6d6a60', '#57544c'], 6, 30, 0.35);
+}, 2, 2);
+
 function radialTex(inner, outer, size) {
   return canvasTex(size || 128, size || 128, (g, w, h) => {
     const gr = g.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2);
@@ -489,7 +748,7 @@ function radialTex(inner, outer, size) {
 TEX.glow = radialTex('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
 TEX.flame = canvasTex(128, 128, (g, w, h) => {
   g.clearRect(0, 0, w, h);
-  let gr = g.createRadialGradient(64, 84, 4, 64, 74, 62);
+  const gr = g.createRadialGradient(64, 84, 4, 64, 74, 62);
   gr.addColorStop(0, 'rgba(255,240,190,0.95)');
   gr.addColorStop(0.35, 'rgba(255,170,60,0.85)');
   gr.addColorStop(0.7, 'rgba(230,80,25,0.45)');
@@ -516,6 +775,40 @@ TEX.blood = canvasTex(256, 256, (g, w, h) => {
   g.beginPath(); g.ellipse(118, 120, 52, 38, 0.4, 0, TAU); g.fill();
 });
 TEX.scorch = radialTex('rgba(8,7,6,0.95)', 'rgba(8,7,6,0)');
+// alpha grass blades for instanced tufts
+TEX.grassBlades = canvasTex(128, 128, (g, w, h) => {
+  g.clearRect(0, 0, w, h);
+  const cols = ['#3f4423', '#565a30', '#6d6b3c', '#2f331d', '#7d7444'];
+  for (let i = 0; i < 52; i++) {
+    const x = rand(6, w - 6), bh = rand(55, 124), bend = rand(-26, 26), bw2 = rand(2.2, 4.6);
+    g.fillStyle = cols[randi(0, cols.length - 1)];
+    g.beginPath();
+    g.moveTo(x - bw2, h);
+    g.quadraticCurveTo(x - bw2 * 0.4, h - bh * 0.6, x + bend, h - bh);
+    g.quadraticCurveTo(x + bw2 * 0.4, h - bh * 0.6, x + bw2, h);
+    g.closePath(); g.fill();
+  }
+});
+TEX.grassBlades.wrapS = TEX.grassBlades.wrapT = THREE.ClampToEdgeWrapping;
+
+/* derived PBR maps: normal (from luminance) + roughness variation */
+const TEX_N = {}, TEX_R = {};
+function derivePBR(key, strength, roughBase) {
+  TEX_N[key] = normalFromTex(TEX[key], strength);
+  TEX_R[key] = roughFromTex(TEX[key], roughBase);
+}
+derivePBR('dirt', 0.38, 150);
+derivePBR('asphalt', 0.42, 175);
+derivePBR('brick', 0.5, 145);
+derivePBR('concrete', 0.38, 165);
+derivePBR('stone', 0.55, 175);
+derivePBR('wood', 0.45, 170);
+derivePBR('roof', 0.5, 175);
+derivePBR('rust', 0.55, 155);
+derivePBR('carPaint', 0.32, 38);
+derivePBR('sandbag', 0.6, 195);
+derivePBR('cloth', 0.28, 195);
+
 function labelTexture(text, color) {
   return canvasTex(512, 128, (g, w, h) => {
     g.clearRect(0, 0, w, h);
@@ -530,21 +823,21 @@ function labelTexture(text, color) {
 /* shared materials */
 function std(o) { return new THREE.MeshStandardMaterial(o); }
 const MAT = {
-  brick: std({ map: TEX.brick, roughness: 0.96 }),
-  concrete: std({ map: TEX.concrete, roughness: 0.95 }),
-  stone: std({ map: TEX.stone, roughness: 0.97 }),
-  wood: std({ map: TEX.wood, roughness: 0.94 }),
-  barn: std({ map: TEX.wood, color: 0xa85a44, roughness: 0.94 }),
+  brick: std({ map: TEX.brick, normalMap: TEX_N.brick, normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: TEX_R.brick, roughness: 1 }),
+  concrete: std({ map: TEX.concrete, normalMap: TEX_N.concrete, normalScale: new THREE.Vector2(0.65, 0.65), roughnessMap: TEX_R.concrete, roughness: 1 }),
+  stone: std({ map: TEX.stone, normalMap: TEX_N.stone, normalScale: new THREE.Vector2(1, 1), roughnessMap: TEX_R.stone, roughness: 1 }),
+  wood: std({ map: TEX.wood, normalMap: TEX_N.wood, normalScale: new THREE.Vector2(0.7, 0.7), roughnessMap: TEX_R.wood, roughness: 1 }),
+  barn: std({ map: TEX.wood, color: 0xa85a44, normalMap: TEX_N.wood, normalScale: new THREE.Vector2(0.7, 0.7), roughnessMap: TEX_R.wood, roughness: 1 }),
   burnt: std({ color: 0x1b1917, roughness: 1 }),
-  roof: std({ map: TEX.roof, roughness: 0.95 }),
+  roof: std({ map: TEX.roof, normalMap: TEX_N.roof, normalScale: new THREE.Vector2(0.85, 0.85), roughnessMap: TEX_R.roof, roughness: 1 }),
   roofDark: std({ color: 0x232326, roughness: 0.9 }),
   metalDark: std({ color: 0x2c2f34, roughness: 0.55, metalness: 0.75 }),
   metalGrey: std({ color: 0x8a9099, roughness: 0.35, metalness: 0.9 }),
-  rust: std({ map: TEX.rust, roughness: 0.85, metalness: 0.35 }),
+  rust: std({ map: TEX.rust, normalMap: TEX_N.rust, normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: TEX_R.rust, roughness: 1, metalness: 0.35 }),
   glassDark: std({ color: 0x11161d, roughness: 0.12, metalness: 0.85 }),
   tire: std({ color: 0x0c0c0d, roughness: 0.98 }),
   bark: std({ color: 0x3a3129, roughness: 1 }),
-  sandbag: std({ map: TEX.sandbag, roughness: 1 }),
+  sandbag: std({ map: TEX.sandbag, normalMap: TEX_N.sandbag, normalScale: new THREE.Vector2(1.1, 1.1), roughnessMap: TEX_R.sandbag, roughness: 1 }),
   rock: std({ color: 0x55524c, roughness: 1, flatShading: true }),
   winLit: std({ color: 0x59431c, emissive: 0xffb45e, emissiveIntensity: 1.5, roughness: 0.4 }),
   winDark: std({ color: 0x0d1219, roughness: 0.18, metalness: 0.7 }),
@@ -621,7 +914,7 @@ const FIRE_POS = [];
 function shadowed(mesh) { mesh.castShadow = true; mesh.receiveShadow = true; return mesh; }
 
 function buildGround() {
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W, WORLD_D), std({ map: TEX.dirt, roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W, WORLD_D), std({ map: TEX.dirt, normalMap: TEX_N.dirt, normalScale: new THREE.Vector2(0.75, 0.75), roughnessMap: TEX_R.dirt, roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(WORLD_W / 2, 0, WORLD_D / 2);
   ground.receiveShadow = true;
@@ -633,6 +926,13 @@ function buildGround() {
   roadH.material.map = TEX.asphalt.clone();
   roadH.material.map.repeat.set(26, 1.4);
   roadH.material.map.needsUpdate = true;
+  roadH.material.normalMap = TEX_N.asphalt.clone();
+  roadH.material.normalMap.repeat.set(26, 1.4);
+  roadH.material.normalMap.needsUpdate = true;
+  roadH.material.normalScale = new THREE.Vector2(0.8, 0.8);
+  roadH.material.roughnessMap = TEX_R.asphalt.clone();
+  roadH.material.roughnessMap.repeat.set(26, 1.4);
+  roadH.material.roughnessMap.needsUpdate = true;
   roadH.rotation.x = -Math.PI / 2;
   roadH.position.set(WORLD_W / 2, 0.02, 90);
   roadH.receiveShadow = true;
@@ -640,11 +940,45 @@ function buildGround() {
 
   const roadVTex = TEX.asphalt.clone();
   roadVTex.repeat.set(1.4, 19); roadVTex.needsUpdate = true;
-  const roadV = new THREE.Mesh(new THREE.PlaneGeometry(12, WORLD_D), std({ map: roadVTex, roughness: 0.94 }));
+  const roadV = new THREE.Mesh(new THREE.PlaneGeometry(12, WORLD_D), std({ map: roadVTex, normalMap: TEX_N.asphalt.clone(), normalScale: new THREE.Vector2(0.8, 0.8), roughness: 1 }));
+  roadV.material.normalMap.repeat.set(1.4, 19);
+  roadV.material.normalMap.needsUpdate = true;
+  roadV.material.roughnessMap = TEX_R.asphalt.clone();
+  roadV.material.roughnessMap.repeat.set(1.4, 19);
+  roadV.material.roughnessMap.needsUpdate = true;
   roadV.rotation.x = -Math.PI / 2;
   roadV.position.set(120, 0.021, WORLD_D / 2);
   roadV.receiveShadow = true;
   worldGroup.add(roadV); shootEnv.push(roadV);
+
+  // faded centre dashes + edge lines
+  {
+    const dashMat = std({ color: 0xbfa35a, roughness: 0.9 });
+    const dashGeoH = new THREE.PlaneGeometry(2.6, 0.2); dashGeoH.rotateX(-Math.PI / 2);
+    const dashGeoV = new THREE.PlaneGeometry(0.2, 2.6); dashGeoV.rotateX(-Math.PI / 2);
+    const spotsH = [], spotsV = [];
+    for (let x = 4; x < WORLD_W; x += 6) if (x < 106 || x > 134) spotsH.push(x);
+    for (let z = 4; z < WORLD_D; z += 6) if (z < 76 || z > 104) spotsV.push(z);
+    const dm = new THREE.Matrix4();
+    const dashesH = new THREE.InstancedMesh(dashGeoH, dashMat, spotsH.length);
+    spotsH.forEach((x, i) => { dm.makeTranslation(x, 0.035, 90); dashesH.setMatrixAt(i, dm); });
+    dashesH.instanceMatrix.needsUpdate = true;
+    dashesH.receiveShadow = true;
+    worldGroup.add(dashesH);
+    const dashesV = new THREE.InstancedMesh(dashGeoV, dashMat, spotsV.length);
+    spotsV.forEach((z, i) => { dm.makeTranslation(120, 0.035, z); dashesV.setMatrixAt(i, dm); });
+    dashesV.instanceMatrix.needsUpdate = true;
+    dashesV.receiveShadow = true;
+    worldGroup.add(dashesV);
+    const edgeMat = std({ color: 0x8f8a7c, roughness: 0.95 });
+    const e1 = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_W, 0.18), edgeMat);
+    e1.rotation.x = -Math.PI / 2; e1.position.set(WORLD_W / 2, 0.03, 84.7);
+    const e2 = e1.clone(); e2.position.z = 95.3;
+    const e3 = new THREE.Mesh(new THREE.PlaneGeometry(0.18, WORLD_D), edgeMat);
+    e3.rotation.x = -Math.PI / 2; e3.position.set(114.7, 0.03, WORLD_D / 2);
+    const e4 = e3.clone(); e4.position.x = 125.3;
+    [e1, e2, e3, e4].forEach(e5 => { e5.receiveShadow = true; worldGroup.add(e5); });
+  }
 
   // pond (west)
   const shore = new THREE.Mesh(new THREE.CircleGeometry(1, 36), std({ color: 0x4a4030, roughness: 1 }));
@@ -658,7 +992,7 @@ function buildGround() {
   worldGroup.add(pond); shootEnv.push(pond);
 
   // quarry floor (south-east)
-  const quarry = new THREE.Mesh(new THREE.CircleGeometry(17, 36), std({ map: TEX.concrete, color: 0x9a938a, roughness: 1 }));
+  const quarry = new THREE.Mesh(new THREE.CircleGeometry(17, 36), std({ map: TEX.concrete, color: 0x9a938a, normalMap: TEX_N.concrete, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 1 }));
   quarry.rotation.x = -Math.PI / 2; quarry.scale.set(1.35, 1, 1);
   quarry.position.set(204, 0.025, 144); quarry.receiveShadow = true;
   worldGroup.add(quarry); shootEnv.push(quarry);
@@ -839,7 +1173,7 @@ function buildCars() {
     const [x, z, a, color, stage] = s;
     const g = new THREE.Group();
     g.position.set(x, 0, z); g.rotation.y = a;
-    const paintMat = std({ map: TEX.carPaint, color: stage === 2 ? 0x4a4440 : color, roughness: stage === 2 ? 0.85 : 0.42, metalness: 0.55 });
+    const paintMat = std({ map: TEX.carPaint, color: stage === 2 ? 0x4a4440 : color, normalMap: TEX_N.carPaint, normalScale: new THREE.Vector2(0.5, 0.5), roughnessMap: TEX_R.carPaint, roughness: stage === 2 ? 1.6 : 1.15, metalness: stage === 2 ? 0.15 : 0.45 });
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.58, 4.4), paintMat);
     body.position.y = 0.62; shadowed(body);
     g.add(body); shootEnv.push(body);
@@ -1090,7 +1424,7 @@ function buildProps() {
     head.position.y = 4.65; g3.add(head);
     const smat = new THREE.SpriteMaterial({ map: TEX.glow, color: 0xffbf78, transparent: true, opacity: 0.5, depthWrite: false });
     const spr = new THREE.Sprite(smat);
-    spr.scale.set(3.2, 3.2, 1); spr.position.y = 4.65;
+    spr.scale.set(1.7, 1.7, 1); spr.position.y = 4.65;
     g3.add(spr);
     if (ls[2] === 1 && i < 4) {
       const pl = new THREE.PointLight(0xffb45e, 1.25, 22, 1.5);
@@ -1102,26 +1436,38 @@ function buildProps() {
     lampFx.push({ headMat, smat, faulty: ls[2] === 1, ph: rand(0, TAU) });
   });
 
-  // grass tufts (instanced cones)
-  const tuftGeo = new THREE.ConeGeometry(0.16, 0.5, 5);
-  const tuftMat = std({ color: 0x4a4526, roughness: 1 });
-  const tufts = new THREE.InstancedMesh(tuftGeo, tuftMat, 520);
-  let ti = 0, tg = 0;
-  while (ti < 520 && tg++ < 4000) {
-    const x = srange(2, WORLD_W - 2), z = srange(2, WORLD_D - 2);
-    if (z > 82 && z < 98) continue;
-    if (x > 112 && x < 128) continue;
-    if (pointBlocked(x, z, 0.6)) continue;
-    const s = srange(0.7, 1.9);
-    e.set(srange(-0.2, 0.2), srange(0, TAU), srange(-0.2, 0.2));
-    q.setFromEuler(e);
-    v.set(x, 0.2 * s, z); sc.set(s, s, s);
-    m4.compose(v, q, sc);
-    tufts.setMatrixAt(ti++, m4);
+  // grass tufts: instanced crossed blade cards
+  {
+    const gp = new THREE.BufferGeometry();
+    gp.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+      -0.5, 0, 0,   0.5, 0, 0,   0.5, 1, 0,   -0.5, 1, 0,
+      0, 0, -0.5,   0, 0, 0.5,   0, 1, 0.5,   0, 1, -0.5
+    ]), 3));
+    gp.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([
+      0, 0, 1, 0, 1, 1, 0, 1,
+      0, 0, 1, 0, 1, 1, 0, 1
+    ]), 2));
+    gp.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+    gp.computeVertexNormals();
+    const tuftMat = std({ map: TEX.grassBlades, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1 });
+    const tufts = new THREE.InstancedMesh(gp, tuftMat, 720);
+    let ti = 0, tg = 0;
+    while (ti < 720 && tg++ < 6000) {
+      const x = srange(2, WORLD_W - 2), z = srange(2, WORLD_D - 2);
+      if (z > 82 && z < 98) continue;
+      if (x > 112 && x < 128) continue;
+      if (pointBlocked(x, z, 0.6)) continue;
+      e.set(0, srange(0, TAU), 0);
+      q.setFromEuler(e);
+      v.set(x, 0, z);
+      sc.set(srange(0.55, 1.15), srange(0.35, 0.8), srange(0.55, 1.15));
+      m4.compose(v, q, sc);
+      tufts.setMatrixAt(ti++, m4);
+    }
+    tufts.count = ti;
+    tufts.instanceMatrix.needsUpdate = true;
+    worldGroup.add(tufts);
   }
-  tufts.count = ti;
-  tufts.instanceMatrix.needsUpdate = true;
-  worldGroup.add(tufts);
 
   // boulders
   const rockGeo = new THREE.DodecahedronGeometry(1, 0);
@@ -1162,8 +1508,8 @@ function buildBarrels() {
     g.position.set(def.x, 0, def.z);
     const isFuel = def.kind === 'fuel';
     const bodyMat = isFuel
-      ? std({ map: TEX.rust, color: 0xb04034, roughness: 0.7, metalness: 0.4 })
-      : std({ map: TEX.rust, roughness: 0.85, metalness: 0.3 });
+      ? std({ map: TEX.rust, color: 0xb04034, normalMap: TEX_N.rust, normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: TEX_R.rust, roughness: 1, metalness: 0.4 })
+      : std({ map: TEX.rust, normalMap: TEX_N.rust, normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: TEX_R.rust, roughness: 1, metalness: 0.3 });
     const body = new THREE.Mesh(barrelGeo, bodyMat);
     body.position.y = 0.48; shadowed(body);
     g.add(body);
@@ -1434,7 +1780,8 @@ function buildViewmodels() {
   vmPistol.add(muzzleRefPistol);
 
   vmGroup.add(vmShotgun); vmGroup.add(vmPistol);
-  vmGroup.position.set(0.27, -0.24, -0.5);
+  vmGroup.position.set(0.25, -0.22, -0.55);
+  vmGroup.scale.setScalar(0.78);
   vmGroup.rotation.y = 0.02;
   camera.add(vmGroup);
 
@@ -1492,7 +1839,7 @@ const GEO = {
   eye: new THREE.SphereGeometry(0.032, 6, 6)
 };
 GEO.head.scale(1, 1.15, 1);
-const clothTexShared = TEX.concrete; // subtle noise under cloth colours
+const clothTexShared = TEX.cloth; // woven fabric under cloth colours
 function makeZombieMesh(type) {
   const def = ZDEF[type];
   const s = def.scale;
@@ -2670,7 +3017,7 @@ function updateAmbientFx(dt) {
       v = hv < 0.12 ? 0.15 : (hv < 0.24 ? 0.45 : 0.92 + Math.sin(tt * 31 + l.ph) * 0.08);
     }
     l.headMat.emissiveIntensity = 2.4 * v;
-    l.smat.opacity = 0.5 * v;
+    l.smat.opacity = 0.3 * v;
   }
   transientLight.intensity *= Math.exp(-9 * dt);
   if (transientLight.intensity < 0.02) transientLight.intensity = 0;

@@ -29,7 +29,16 @@
   #hudLeft { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 8px; }
   #minimapWrap { padding: 6px; width: fit-content; }
   #minimap { display: block; width: 132px; height: 132px; border-radius: 9px; }
-  @media (orientation: portrait) { #minimap { width: 104px; height: 104px; } }
+  @media (orientation: portrait) {
+    #minimap { width: 86px; height: 65px; }
+    #hpPanel { width: 124px; }
+    #hudCenter { width: 30vw; }
+    #wavePanel { min-width: 0; padding: 5px 8px; }
+    #waveText { font-size: 19px; }
+    #scorePanel, #ammoPanel { min-width: 96px; padding: 6px 10px; }
+    #scoreText { font-size: 19px; }
+    #ammoText { font-size: 21px; }
+  }
   #hpPanel { padding: 9px 12px 10px; width: 172px; }
   @media (orientation: portrait) { #hpPanel { width: 132px; } }
   .label { font-size: 9.5px; letter-spacing: .22em; font-weight: 800; opacity: .72; display: flex; justify-content: space-between; }
