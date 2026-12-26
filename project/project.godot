@@ -14,8 +14,8 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 
 [application]
 
-config/name="Terrain3D"
-run/main_scene="res://demo/Demo.tscn"
+config/name="Ravenwood Zombie Hunter"
+run/main_scene="res://zombie_hunter/ZombieHunter.tscn"
 config/features=PackedStringArray("4.6")
 config/icon="res://icon.png"
 
@@ -43,6 +43,8 @@ import/blender/enabled=false
 
 3d_physics/layer_1="Environment"
 3d_physics/layer_2="Player"
+3d_physics/layer_3="Zombies"
+3d_physics/layer_4="Pickups"
 
 [rendering]
 
