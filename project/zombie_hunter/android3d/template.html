@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05070d">
+<title>Ravenwood — Zombie Hunter 3D</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #05070d; color: #ece5d3;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    touch-action: none; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none;
+  }
+  #scene { position: fixed; inset: 0; }
+  #scene canvas { display: block; width: 100%; height: 100%; }
+
+  /* ============ HUD ============ */
+  #hud { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+  .glass {
+    background: linear-gradient(160deg, rgba(16,20,30,.72), rgba(8,10,16,.62));
+    border: 1px solid rgba(255,255,255,.10);
+    border-radius: 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  #hudLeft { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 8px; }
+  #minimapWrap { padding: 6px; width: fit-content; }
+  #minimap { display: block; width: 132px; height: 132px; border-radius: 9px; }
+  @media (orientation: portrait) { #minimap { width: 104px; height: 104px; } }
+  #hpPanel { padding: 9px 12px 10px; width: 172px; }
+  @media (orientation: portrait) { #hpPanel { width: 132px; } }
+  .label { font-size: 9.5px; letter-spacing: .22em; font-weight: 800; opacity: .72; display: flex; justify-content: space-between; }
+  .bar { height: 11px; border-radius: 7px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 5px; box-shadow: inset 0 1px 3px rgba(0,0,0,.6); }
+  .bar > div { height: 100%; border-radius: 7px; transition: width .16s ease; }
+  #hpFill { background: linear-gradient(90deg,#b3202c,#ff6a55); width: 100%; }
+  #stFill { background: linear-gradient(90deg,#3f7d34,#8ed65f); width: 100%; }
+  .bar.stam { height: 6px; margin-top: 5px; }
+  body.lowhp #hpPanel { border-color: rgba(255,80,60,.75); animation: hpPulse 1s infinite; }
+  @keyframes hpPulse { 0%,100% { box-shadow: 0 0 0 rgba(255,60,40,0);} 50% { box-shadow: 0 0 22px rgba(255,60,40,.55);} }
+
+  #hudCenter { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 7px; width: min(46vw, 330px); }
+  #compass { width: 100%; height: 30px; }
+  #wavePanel { padding: 7px 18px 8px; text-align: center; min-width: 128px; }
+  #waveText { font-size: 24px; font-weight: 900; line-height: 1.12; letter-spacing: .06em; }
+  #zombText { font-size: 11.5px; font-weight: 700; opacity: .88; letter-spacing: .08em; }
+
+  #hudRight { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: calc(56px + env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  #scorePanel { padding: 8px 14px 9px; text-align: right; min-width: 124px; }
+  #scoreText { font-size: 23px; font-weight: 900; line-height: 1.15; color: #ffd98a; font-variant-numeric: tabular-nums; }
+  #ammoPanel { padding: 8px 14px 10px; text-align: right; min-width: 124px; }
+  #weaponText { font-size: 10px; letter-spacing: .2em; font-weight: 800; opacity: .8; }
+  #ammoText { font-size: 27px; font-weight: 900; line-height: 1.12; font-variant-numeric: tabular-nums; }
+  #ammoText.low { color: #ff6a55; }
+  #reloadNote { font-size: 10.5px; font-weight: 800; letter-spacing: .16em; color: #ffcf6a; min-height: 13px; }
+
+  #btnPause {
+    position: absolute; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right));
+    width: 40px; height: 40px; border-radius: 12px; pointer-events: auto; cursor: pointer;
+    color: #f3ead2; font-size: 15px; font-weight: 900; border: 1px solid rgba(255,255,255,.14);
+    background: linear-gradient(160deg, rgba(16,20,30,.75), rgba(8,10,16,.65));
+  }
+
+  #banner { position: fixed; top: 24%; left: 0; right: 0; z-index: 26; text-align: center; pointer-events: none; opacity: 0; }
+  #banner.show { animation: bannerPop 2.8s ease forwards; }
+  @keyframes bannerPop {
+    0% { opacity: 0; transform: scale(1.25); letter-spacing: .3em; }
+    12% { opacity: 1; transform: scale(1); }
+    80% { opacity: 1; }
+    100% { opacity: 0; transform: scale(.98); }
+  }
+  #bannerTitle { font-size: clamp(28px, 8vw, 56px); font-weight: 900; letter-spacing: .14em; color: #f3e3bd; text-shadow: 0 4px 30px rgba(0,0,0,.95), 0 0 42px rgba(232,182,76,.35); }
+  #bannerSub { font-size: clamp(12px, 3.6vw, 18px); font-weight: 800; letter-spacing: .26em; color: #ffb0a0; margin-top: 6px; text-shadow: 0 2px 14px rgba(0,0,0,.9); }
+
+  #hitmarker { position: fixed; left: 50%; top: 50%; width: 28px; height: 28px; z-index: 25; transform: translate(-50%,-50%) rotate(45deg); opacity: 0; pointer-events: none; transition: opacity .12s; }
+  #hitmarker::before, #hitmarker::after { content: ""; position: absolute; background: #fff; box-shadow: 0 0 7px rgba(0,0,0,.85); }
+  #hitmarker::before { left: 12px; top: 0; width: 4px; height: 28px; }
+  #hitmarker::after { top: 12px; left: 0; height: 4px; width: 28px; }
+  #hitmarker.crit::before, #hitmarker.crit::after { background: #ffb340; }
+  #crosshair { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 6px rgba(0,0,0,.8); z-index: 24; pointer-events: none; }
+
+  #popups { position: fixed; right: 16px; top: 34%; z-index: 25; pointer-events: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .popup { font-weight: 900; font-size: 17px; letter-spacing: .06em; color: #ffd98a; text-shadow: 0 2px 10px rgba(0,0,0,.9); animation: popFloat .95s ease forwards; }
+  .popup.crit { color: #ff8a5c; font-size: 19px; }
+  .popup.good { color: #9fe8a8; }
+  @keyframes popFloat { 0% { opacity: 0; transform: translateY(10px) scale(.8);} 15% { opacity: 1; transform: translateY(0) scale(1.08);} 25% { transform: scale(1);} 100% { opacity: 0; transform: translateY(-26px);} }
+
+  #damageFlash { position: fixed; inset: 0; z-index: 22; pointer-events: none; opacity: 0; box-shadow: inset 0 0 110px 36px rgba(180,10,10,.85); }
+
+  #deskHint {
+    position: fixed; left: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 21; pointer-events: none;
+    font-size: 11px; font-weight: 700; letter-spacing: .08em; color: rgba(236,229,211,.62);
+    background: rgba(8,10,16,.5); padding: 7px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.08);
+  }
+  @media (pointer: coarse) { #deskHint { display: none; } }
+
+  /* ============ Touch controls ============ */
+  .joyBase, .joyNub { position: fixed; z-index: 30; border-radius: 50%; pointer-events: none; display: none; }
+  .joyBase { width: 124px; height: 124px; margin: -62px 0 0 -62px; border: 2px solid rgba(255,255,255,.30); background: radial-gradient(circle, rgba(255,255,255,.05), rgba(255,255,255,.12)); }
+  .joyNub { width: 56px; height: 56px; margin: -28px 0 0 -28px; background: rgba(255,255,255,.32); border: 2px solid rgba(255,255,255,.55); box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  #touchBtns {
+    position: fixed; z-index: 35;
+    right: calc(10px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom));
+    display: grid; grid-template-columns: 60px 60px 92px; grid-auto-rows: 60px; gap: 10px; align-items: center;
+  }
+  .tbtn {
+    border-radius: 50%; border: 1px solid rgba(255,255,255,.28); cursor: pointer;
+    background: rgba(12,16,26,.62); color: #f3ead2; font-weight: 900; font-size: 10.5px; letter-spacing: .07em;
+    backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+    width: 60px; height: 60px;
+  }
+  .tbtn:active, .tbtn.on { background: rgba(232,182,76,.85); color: #1a1204; }
+  #btnFire {
+    width: 92px; height: 92px; font-size: 15px; grid-row: span 2;
+    background: radial-gradient(circle at 35% 30%, rgba(255,120,80,.85), rgba(160,30,20,.78));
+    border-color: rgba(255,190,150,.55); box-shadow: 0 8px 26px rgba(220,70,30,.35);
+  }
+  #btnFire:active { background: radial-gradient(circle at 35% 30%, #ffc46a, #e04a26); }
+  @media (pointer: fine) { #touchBtns { display: none; } }
+
+  /* ============ Overlays ============ */
+  .overlay {
+    position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+    padding: 22px; text-align: center;
+    background:
+      radial-gradient(ellipse 80% 55% at 50% 18%, rgba(120,140,200,.16), rgba(0,0,0,0) 60%),
+      linear-gradient(180deg, rgba(4,6,12,.88), rgba(4,6,12,.96));
+  }
+  .hidden { display: none !important; }
+  .card { max-width: 640px; width: 100%; }
+  .kicker { letter-spacing: .34em; font-weight: 800; color: #ff6a58; font-size: clamp(11px,3.2vw,15px); }
+  h1 {
+    margin: 4px 0 0; font-size: clamp(38px, 10vw, 72px); font-weight: 900; letter-spacing: .12em; color: #f0dfba;
+    text-shadow: 0 6px 34px rgba(0,0,0,.95), 0 0 54px rgba(232,182,76,.28);
+  }
+  .subTitle { letter-spacing: .3em; font-weight: 800; color: #aebadd; font-size: clamp(11px,3.2vw,15px); margin-top: 6px; }
+  .desc { margin: 16px auto 4px; font-size: clamp(14px,4vw,16.5px); line-height: 1.55; color: #d9d4c5; }
+  #loadBarOuter { margin: 26px auto 0; width: min(460px, 86vw); height: 16px; border-radius: 10px; background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.16); overflow: hidden; box-shadow: inset 0 2px 6px rgba(0,0,0,.7); }
+  #loadBarFill { height: 100%; width: 0%; border-radius: 10px; background: linear-gradient(90deg,#b97f26,#ffd98a,#ff9a5c); transition: width .25s ease; box-shadow: 0 0 18px rgba(255,190,100,.65); }
+  #loadRow { margin-top: 10px; display: flex; justify-content: space-between; width: min(460px, 86vw); margin-left: auto; margin-right: auto; font-size: 12px; font-weight: 800; letter-spacing: .14em; color: #cfd8f2; }
+  #loadTip { margin-top: 16px; font-size: 13px; color: #93a0bd; letter-spacing: .04em; min-height: 18px; }
+  .playBtn {
+    margin-top: 22px; min-width: 220px; padding: 17px 38px; border-radius: 999px; border: 0; cursor: pointer;
+    background: linear-gradient(180deg,#f0c35e,#b97f26); color: #1a1204;
+    font-size: 21px; font-weight: 900; letter-spacing: .16em;
+    box-shadow: 0 12px 34px rgba(232,182,76,.35);
+  }
+  .playBtn:active { transform: scale(.97); }
+  .playBtn:disabled { opacity: .45; cursor: wait; box-shadow: none; }
+  .ghostBtn {
+    margin-top: 12px; padding: 12px 28px; border-radius: 999px; cursor: pointer;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.25); color: #eee6cf;
+    font-size: 15px; font-weight: 800; letter-spacing: .1em;
+  }
+  .howto { margin: 16px auto 0; display: grid; gap: 6px; font-size: 13px; color: #a9b4cd; line-height: 1.5; }
+  .howto b { color: #ffd98a; }
+  .stats { font-size: clamp(16px,5vw,22px); line-height: 1.75; color: #e7dfca; margin-top: 12px; }
+  .stats b { color: #ffd98a; }
+  #endTitle { color: #ff6a58; }
+</style>
+</head>
+<body>
+
+<div id="scene"></div>
+
+<div id="hud">
+  <div id="hudLeft">
+    <div class="glass" id="minimapWrap"><canvas id="minimap" width="264" height="264"></canvas></div>
+    <div class="glass" id="hpPanel">
+      <div class="label"><span>HEALTH</span><span id="hpText">100</span></div>
+      <div class="bar"><div id="hpFill"></div></div>
+      <div class="bar stam"><div id="stFill"></div></div>
+    </div>
+  </div>
+
+  <div id="hudCenter">
+    <div class="glass" style="padding:4px 8px; width:100%;"><canvas id="compass" width="560" height="60"></canvas></div>
+    <div class="glass" id="wavePanel">
+      <div class="label" style="justify-content:center;">WAVE</div>
+      <div id="waveText">1</div>
+      <div id="zombText">0 LEFT</div>
+    </div>
+  </div>
+
+  <div id="hudRight">
+    <div class="glass" id="scorePanel">
+      <div class="label" style="justify-content:flex-end;">SCORE</div>
+      <div id="scoreText">0</div>
+    </div>
+    <div class="glass" id="ammoPanel">
+      <div id="weaponText">SHOTGUN</div>
+      <div id="ammoText">6 / 30</div>
+      <div id="reloadNote"></div>
+    </div>
+  </div>
+  <button id="btnPause" type="button">❚❚</button>
+</div>
+
+<div id="crosshair"></div>
+<div id="hitmarker"></div>
+<div id="popups"></div>
+<div id="damageFlash"></div>
+<div id="banner"><div id="bannerTitle"></div><div id="bannerSub"></div></div>
+<div id="deskHint">WASD move · Mouse look · LMB fire · R reload · F light · Shift sprint · Space jump · C crouch · Esc pause</div>
+
+<div id="joyLBase" class="joyBase"></div><div id="joyLNub" class="joyNub"></div>
+
+<div id="touchBtns">
+  <button class="tbtn" id="btnReload" type="button">RELOAD</button>
+  <button class="tbtn" id="btnGun" type="button">GUN</button>
+  <button class="tbtn" id="btnFire" type="button">FIRE</button>
+  <button class="tbtn on" id="btnLight" type="button">LIGHT</button>
+  <button class="tbtn" id="btnJump" type="button">JUMP</button>
+  <button class="tbtn" id="btnCrouch" type="button">CROUCH</button>
+</div>
+
+<div class="overlay" id="loadingScreen">
+  <div class="card">
+    <div class="kicker">SURVIVE THE NIGHT</div>
+    <h1>RAVENWOOD</h1>
+    <div class="subTitle">ZOMBIE HUNTER · 3D</div>
+    <p class="desc">The dead have taken the town. Fight through the waves, loot the safehouse,
+      and shoot the red fuel barrels. Headshots deal triple damage.</p>
+    <div id="loadBarOuter"><div id="loadBarFill"></div></div>
+    <div id="loadRow"><span id="loadPct">0%</span><span id="loadMsg">Waking the dead…</span></div>
+    <div id="loadTip">Tip: sprinting is loud — crouch to stay silent.</div>
+    <button class="playBtn" id="btnPlay" type="button" disabled>LOADING…</button>
+    <div class="howto">
+      <div><b>Left thumb</b> move · <b>Drag right side</b> look · <b>FIRE</b> hold to shoot</div>
+      <div>Desktop: WASD + mouse, hold LMB to fire</div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="pauseScreen">
+  <div class="card">
+    <div class="kicker">PAUSED</div>
+    <h1 style="font-size:clamp(30px,8vw,50px);">TAKE A BREATH</h1>
+    <button class="playBtn" id="btnResume" type="button">RESUME</button><br>
+    <button class="ghostBtn" id="btnRestartP" type="button">RESTART</button>
+  </div>
+</div>
+
+<div class="overlay hidden" id="endScreen">
+  <div class="card">
+    <div class="kicker">YOU DIED</div>
+    <h1 id="endTitle">RAVENWOOD FALLS</h1>
+    <div class="stats" id="endStats"></div>
+    <button class="playBtn" id="btnRestartE" type="button">TRY AGAIN</button>
+  </div>
+</div>
+
+<script>/*__THREE_INLINE__*/</script>
+<script>/*__GAME_JS__*/</script>
+</body>
+</html>
