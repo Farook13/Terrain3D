@@ -22,13 +22,13 @@ const WORLD_W = 240, WORLD_D = 180; // metres
 
 /* ================= renderer / scene ================= */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouch ? 1.8 : 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.18;
+renderer.toneMappingExposure = 1.22;
 $('scene').appendChild(renderer.domElement);
 const MAX_ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
@@ -41,12 +41,12 @@ camera.rotation.order = 'YXZ';
 scene.add(camera);
 
 /* lights */
-scene.add(new THREE.HemisphereLight(0x3a4a6e, 0x201c14, 0.78));
-const moonLight = new THREE.DirectionalLight(0x9db4e4, 0.8);
+scene.add(new THREE.HemisphereLight(0x3a4a6e, 0x201c14, 0.52));
+const moonLight = new THREE.DirectionalLight(0x9db4e4, 1.05);
 moonLight.castShadow = true;
 moonLight.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048);
-moonLight.shadow.camera.left = -70; moonLight.shadow.camera.right = 70;
-moonLight.shadow.camera.top = 70; moonLight.shadow.camera.bottom = -70;
+moonLight.shadow.camera.left = -46; moonLight.shadow.camera.right = 46;
+moonLight.shadow.camera.top = 46; moonLight.shadow.camera.bottom = -46;
 moonLight.shadow.camera.near = 1; moonLight.shadow.camera.far = 320;
 moonLight.shadow.bias = -0.0006;
 scene.add(moonLight); scene.add(moonLight.target);
@@ -3117,7 +3117,11 @@ async function loadPhotoTextures() {
     if (!D[key]) return null;
     try {
       const img = await loadImage(D[key]);
-      const t = new THREE.CanvasTexture(img);
+      const S = Math.min(1024, Math.max(img.naturalWidth || 0, img.width || 0) || 1024);
+      const c = document.createElement('canvas');
+      c.width = c.height = S;
+      c.getContext('2d').drawImage(img, 0, 0, S, S);
+      const t = new THREE.CanvasTexture(c);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(rx, ry);
       t.encoding = THREE.sRGBEncoding;
@@ -3125,22 +3129,66 @@ async function loadPhotoTextures() {
       return t;
     } catch (e) { return null; }
   }
+  // derive a 512px normal + roughness pair from a photo map (fast on phones)
+  function derivedMaps(tex, strength, roughBase) {
+    try {
+      const S = 512;
+      const c = document.createElement('canvas'); c.width = c.height = S;
+      c.getContext('2d').drawImage(tex.image, 0, 0, S, S);
+      const small = new THREE.CanvasTexture(c);
+      small.wrapS = small.wrapT = THREE.RepeatWrapping;
+      small.repeat.copy(tex.repeat); small.offset.copy(tex.offset);
+      return { n: normalFromTex(small, strength), r: roughFromTex(small, roughBase) };
+    } catch (e) { return null; }
+  }
   const building = await photoTex('building', 2, 1);
   if (building) {
     TEX.brick = building;
     MAT.brick.map = building;
-    MAT.brick.normalScale.set(0.3, 0.3);
+    MAT.brick.normalScale.set(0.45, 0.45);
     MAT.brick.color.set(0xd8c8ae);
+    const dm = derivedMaps(building, 0.45, 150);
+    if (dm) { MAT.brick.normalMap = dm.n; MAT.brick.roughnessMap = dm.r; }
     MAT.brick.needsUpdate = true;
-    MAT.concrete.map = building;
-    MAT.concrete.color.set(0x8f8f8f);
-    MAT.concrete.normalScale.set(0.25, 0.25);
+  }
+  const ground = await photoTex('ground', 44, 33);
+  if (ground) {
+    TEX.dirt = ground;
+    const dm = derivedMaps(ground, 0.5, 165);
+    if (dm) { TEX_N.dirt = dm.n; TEX_R.dirt = dm.r; }
+  }
+  const concrete = await photoTex('concrete', 2, 1);
+  if (concrete) {
+    TEX.concrete = concrete;
+    MAT.concrete.map = concrete;
+    MAT.concrete.color.set(0xbfbfbf);
+    MAT.concrete.normalScale.set(0.4, 0.4);
+    const dm = derivedMaps(concrete, 0.4, 170);
+    if (dm) { MAT.concrete.normalMap = dm.n; MAT.concrete.roughnessMap = dm.r; }
     MAT.concrete.needsUpdate = true;
   }
+  const wood = await photoTex('wood', 2, 1);
+  if (wood) {
+    TEX.wood = wood;
+    MAT.wood.map = wood;
+    MAT.barn.map = wood;
+    const dm = derivedMaps(wood, 0.5, 180);
+    if (dm) { MAT.wood.normalMap = dm.n; MAT.wood.roughnessMap = dm.r; MAT.barn.normalMap = dm.n; MAT.barn.roughnessMap = dm.r; }
+    MAT.wood.needsUpdate = true;
+    MAT.barn.needsUpdate = true;
+  }
   const road = await photoTex('road', 1, 1);
-  if (road) TEX.asphalt = road;
+  if (road) {
+    TEX.asphalt = road;
+    const dm = derivedMaps(road, 0.45, 180);
+    if (dm) { TEX_N.asphalt = dm.n; TEX_R.asphalt = dm.r; }
+  }
   const car = await photoTex('car', 1, 1);
-  if (car) TEX.carPaint = car;
+  if (car) {
+    TEX.carPaint = car;
+    const dm = derivedMaps(car, 0.3, 60);
+    if (dm) { TEX_N.carPaint = dm.n; TEX_R.carPaint = dm.r; }
+  }
   const fire = await photoTex('fire', 1, 1);
   if (fire) { MAT.flame.map = fire; MAT.flame.needsUpdate = true; }
 }
