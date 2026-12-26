@@ -468,6 +468,105 @@ TEX.cloth = canvasTex(256, 256, (g, w, h) => {
   blotches(g, w, h, 60, ['#6d6a60', '#57544c'], 6, 30, 0.35);
 }, 2, 2);
 
+
+TEX.skin = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#c9bda6'; g.fillRect(0, 0, w, h);
+  blotches(g, w, h, 220, ['#b7a888', '#a8a37e', '#c4b294', '#9c967f'], 6, 42, 0.4);
+  blotches(g, w, h, 70, ['#8f9a78'], 3, 16, 0.35);
+  crackLines(g, w, h, 26, 'rgba(122,44,40,0.45)', 1.1, 22);
+  for (let i = 0; i < 22; i++) {
+    g.fillStyle = 'rgba(110,18,16,' + rand(0.5, 0.9) + ')';
+    g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rand(2, 7), rand(1, 3), rand(0, TAU), 0, TAU); g.fill();
+  }
+  blotches(g, w, h, 40, ['#7d1a16'], 2, 9, 0.5);
+  grain(g, w, h, 2600, ['#b3a284', '#8f8672'], 0.7, 1.8, 0.6);
+});
+TEX.bark = canvasTex(256, 256, (g, w, h) => {
+  g.fillStyle = '#4c3d2c'; g.fillRect(0, 0, w, h);
+  for (let x = 0; x < w; x += rand(10, 22)) {
+    const v = rand(0.7, 1.25);
+    const gr = g.createLinearGradient(x, 0, x + 16, 0);
+    gr.addColorStop(0, 'rgba(20,14,8,0.55)');
+    gr.addColorStop(0.5, 'rgb(' + (104 * v | 0) + ',' + (86 * v | 0) + ',' + (62 * v | 0) + ')');
+    gr.addColorStop(1, 'rgba(16,11,6,0.6)');
+    g.fillStyle = gr;
+    g.fillRect(x, 0, 16, h);
+  }
+  for (let i = 0; i < 90; i++) {
+    const x = Math.random() * w;
+    g.strokeStyle = 'rgba(14,10,5,' + rand(0.5, 0.9) + ')';
+    g.lineWidth = rand(1.2, 3);
+    g.beginPath(); g.moveTo(x, -4);
+    g.bezierCurveTo(x + rand(-6, 6), h * 0.33, x + rand(-6, 6), h * 0.66, x + rand(-4, 4), h + 4);
+    g.stroke();
+  }
+  blotches(g, w, h, 90, ['#556038'], 3, 16, 0.35);
+  blotches(g, w, h, 50, ['#2c2114'], 2, 10, 0.5);
+}, 3, 1);
+function drawWindowFrame(g, w, h) {
+  g.fillStyle = '#241a10'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#3a2c1c'; g.fillRect(5, 5, w - 10, h - 10);
+}
+TEX.windowLit = canvasTex(128, 176, (g, w, h) => {
+  drawWindowFrame(g, w, h);
+  const gr = g.createRadialGradient(w / 2, h * 0.42, 6, w / 2, h / 2, 110);
+  gr.addColorStop(0, '#ffe9b0'); gr.addColorStop(0.45, '#f7b95e'); gr.addColorStop(1, '#8a4d16');
+  g.fillStyle = gr; g.fillRect(11, 11, w - 22, h - 22);
+  g.fillStyle = 'rgba(60,32,10,0.85)';
+  g.beginPath(); g.moveTo(11, h - 11);
+  g.quadraticCurveTo(w * 0.35, h * 0.62, w * 0.55, h - 11);
+  g.quadraticCurveTo(w * 0.8, h * 0.72, w - 11, h - 11);
+  g.closePath(); g.fill();
+  g.fillStyle = '#241a10';
+  g.fillRect(w / 2 - 4, 11, 8, h - 22);
+  g.fillRect(11, h * 0.42, w - 22, 7);
+  for (let i = 0; i < 8; i++) {
+    g.fillStyle = 'rgba(40,26,10,' + rand(0.15, 0.4) + ')';
+    g.fillRect(rand(12, w - 14), 11, rand(1.5, 3.5), rand(30, 120));
+  }
+});
+TEX.windowDark = canvasTex(128, 176, (g, w, h) => {
+  drawWindowFrame(g, w, h);
+  const gr = g.createLinearGradient(0, 0, w, h);
+  gr.addColorStop(0, '#3d4c5e'); gr.addColorStop(0.45, '#141c26'); gr.addColorStop(1, '#090d13');
+  g.fillStyle = gr; g.fillRect(11, 11, w - 22, h - 22);
+  g.fillStyle = 'rgba(200,220,245,0.16)';
+  g.beginPath();
+  g.moveTo(14, h - 30); g.lineTo(58, 14); g.lineTo(84, 14); g.lineTo(40, h - 30);
+  g.closePath(); g.fill();
+  g.fillStyle = '#241a10';
+  g.fillRect(w / 2 - 4, 11, 8, h - 22);
+  g.fillRect(11, h * 0.42, w - 22, 7);
+  const dg = g.createLinearGradient(0, h * 0.7, 0, h);
+  dg.addColorStop(0, 'rgba(90,84,66,0)'); dg.addColorStop(1, 'rgba(90,84,66,0.5)');
+  g.fillStyle = dg; g.fillRect(11, h * 0.7, w - 22, h * 0.3);
+});
+TEX.rose = canvasTex(256, 256, (g, w, h) => {
+  g.clearRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2;
+  const cols = ['#d98a2c', '#a83226', '#e8b64c', '#8a2a1e', '#c96a24'];
+  for (let i = 0; i < 12; i++) {
+    const a0 = i / 12 * TAU, a1 = (i + 1) / 12 * TAU;
+    g.fillStyle = cols[i % cols.length];
+    g.beginPath(); g.moveTo(cx, cy);
+    g.arc(cx, cy, 116, a0, a1);
+    g.closePath(); g.fill();
+  }
+  g.fillStyle = '#e8c46a';
+  g.beginPath(); g.arc(cx, cy, 34, 0, TAU); g.fill();
+  g.strokeStyle = '#1c1408'; g.lineWidth = 7;
+  [116, 82, 34].forEach(r => { g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.stroke(); });
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * TAU;
+    g.beginPath(); g.moveTo(cx + Math.cos(a) * 34, cy + Math.sin(a) * 34);
+    g.lineTo(cx + Math.cos(a) * 116, cy + Math.sin(a) * 116);
+    g.stroke();
+  }
+  const gr = g.createRadialGradient(cx - 30, cy - 34, 6, cx, cy, 150);
+  gr.addColorStop(0, 'rgba(255,240,200,0.35)'); gr.addColorStop(1, 'rgba(255,240,200,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+});
+
 function radialTex(inner, outer, size) {
   return canvasTex(size || 128, size || 128, (g, w, h) => {
     const gr = g.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2);
@@ -538,6 +637,8 @@ derivePBR('rust', 0.55, 155);
 derivePBR('carPaint', 0.32, 38);
 derivePBR('sandbag', 0.6, 195);
 derivePBR('cloth', 0.28, 195);
+derivePBR('skin', 0.35, 200);
+derivePBR('bark', 0.55, 215);
 
 function labelTexture(text, color) {
   return canvasTex(512, 128, (g, w, h) => {
@@ -566,11 +667,11 @@ const MAT = {
   rust: std({ map: TEX.rust, normalMap: TEX_N.rust, normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: TEX_R.rust, roughness: 1, metalness: 0.35 }),
   glassDark: std({ color: 0x11161d, roughness: 0.12, metalness: 0.85 }),
   tire: std({ color: 0x0c0c0d, roughness: 0.98 }),
-  bark: std({ color: 0x3a3129, roughness: 1 }),
+  bark: std({ map: TEX.bark, normalMap: TEX_N.bark, normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: TEX_R.bark, roughness: 1 }),
   sandbag: std({ map: TEX.sandbag, normalMap: TEX_N.sandbag, normalScale: new THREE.Vector2(1.1, 1.1), roughnessMap: TEX_R.sandbag, roughness: 1 }),
   rock: std({ color: 0x55524c, roughness: 1, flatShading: true }),
-  winLit: std({ color: 0x59431c, emissive: 0xffb45e, emissiveIntensity: 1.5, roughness: 0.4 }),
-  winDark: std({ color: 0x0d1219, roughness: 0.18, metalness: 0.7 }),
+  winLit: std({ map: TEX.windowLit, emissiveMap: TEX.windowLit, emissive: 0xffc478, emissiveIntensity: 1.25, roughness: 0.4 }),
+  winDark: std({ map: TEX.windowDark, roughness: 0.22, metalness: 0.35 }),
   lampHead: std({ color: 0x59431c, emissive: 0xffc478, emissiveIntensity: 2.4 }),
   invisible: new THREE.MeshBasicMaterial({ visible: false }),
   flame: new THREE.MeshBasicMaterial({ map: TEX.flame, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })
@@ -659,7 +760,7 @@ function buildGround() {
   roadH.material.normalMap = TEX_N.asphalt.clone();
   roadH.material.normalMap.repeat.set(26, 1.4);
   roadH.material.normalMap.needsUpdate = true;
-  roadH.material.normalScale = new THREE.Vector2(0.8, 0.8);
+  roadH.material.normalScale = new THREE.Vector2(0.45, 0.45);
   roadH.material.roughnessMap = TEX_R.asphalt.clone();
   roadH.material.roughnessMap.repeat.set(26, 1.4);
   roadH.material.roughnessMap.needsUpdate = true;
@@ -670,7 +771,7 @@ function buildGround() {
 
   const roadVTex = TEX.asphalt.clone();
   roadVTex.repeat.set(1.4, 19); roadVTex.needsUpdate = true;
-  const roadV = new THREE.Mesh(new THREE.PlaneGeometry(12, WORLD_D), std({ map: roadVTex, normalMap: TEX_N.asphalt.clone(), normalScale: new THREE.Vector2(0.8, 0.8), roughness: 1 }));
+  const roadV = new THREE.Mesh(new THREE.PlaneGeometry(12, WORLD_D), std({ map: roadVTex, normalMap: TEX_N.asphalt.clone(), normalScale: new THREE.Vector2(0.45, 0.45), roughness: 1 }));
   roadV.material.normalMap.repeat.set(1.4, 19);
   roadV.material.normalMap.needsUpdate = true;
   roadV.material.roughnessMap = TEX_R.asphalt.clone();
@@ -710,6 +811,63 @@ function buildGround() {
     [e1, e2, e3, e4].forEach(e5 => { e5.receiveShadow = true; worldGroup.add(e5); });
   }
 
+  // concrete curbs (segments stop at the crossroads)
+  {
+    const curbMat = MAT.concrete;
+    function curb(x, z, wdt, dep) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(wdt, 0.14, dep), curbMat);
+      m.position.set(x, 0.07, z);
+      m.receiveShadow = true;
+      worldGroup.add(m);
+    }
+    curb(57, 84.3, 114, 0.35); curb(183, 84.3, 114, 0.35);
+    curb(57, 95.7, 114, 0.35); curb(183, 95.7, 114, 0.35);
+    curb(113.7, 42, 0.35, 84); curb(113.7, 138, 0.35, 84);
+    curb(126.3, 42, 0.35, 84); curb(126.3, 138, 0.35, 84);
+  }
+  // zebra crossings next to the crossroads
+  {
+    const zebraMat = std({ color: 0xb3aea2, roughness: 0.95 });
+    const zgH = new THREE.PlaneGeometry(0.55, 3.4); zgH.rotateX(-Math.PI / 2);
+    const zgV = new THREE.PlaneGeometry(3.4, 0.55); zgV.rotateX(-Math.PI / 2);
+    const dm2 = new THREE.Matrix4();
+    const spotsHW = [], spotsHN = [];
+    [110.5, 129.5].forEach(cx => { for (let z = 86.2; z <= 93.8; z += 1.9) spotsHW.push([cx, z]); });
+    [86.5, 93.5].forEach(cz => { for (let x = 116.2; x <= 123.8; x += 1.9) spotsHN.push([x, cz]); });
+    const zm1 = new THREE.InstancedMesh(zgH, zebraMat, spotsHW.length);
+    spotsHW.forEach((sp2, i) => { dm2.makeTranslation(sp2[0], 0.032, sp2[1]); zm1.setMatrixAt(i, dm2); });
+    zm1.instanceMatrix.needsUpdate = true; zm1.receiveShadow = true;
+    worldGroup.add(zm1);
+    const zm2 = new THREE.InstancedMesh(zgV, zebraMat, spotsHN.length);
+    spotsHN.forEach((sp2, i) => { dm2.makeTranslation(sp2[0], 0.032, sp2[1]); zm2.setMatrixAt(i, dm2); });
+    zm2.instanceMatrix.needsUpdate = true; zm2.receiveShadow = true;
+    worldGroup.add(zm2);
+  }
+  // manholes + rain puddles
+  {
+    const manGeo = new THREE.CircleGeometry(0.5, 20); manGeo.rotateX(-Math.PI / 2);
+    const manMat = std({ color: 0x1d1f24, roughness: 0.55, metalness: 0.65 });
+    const manSpots = [[30, 92], [76, 88], [170, 93], [214, 89], [118, 30], [122, 66], [117, 120], [124, 158], [52, 95], [196, 86]];
+    const manMesh = new THREE.InstancedMesh(manGeo, manMat, manSpots.length);
+    const mm4 = new THREE.Matrix4();
+    manSpots.forEach((sp2, i) => { mm4.makeTranslation(sp2[0], 0.032, sp2[1]); manMesh.setMatrixAt(i, mm4); });
+    manMesh.instanceMatrix.needsUpdate = true;
+    manMesh.receiveShadow = true;
+    worldGroup.add(manMesh);
+    const pudMat = std({ color: 0x101a26, roughness: 0.06, metalness: 0.4, transparent: true, opacity: 0.88 });
+    const pudGeo = new THREE.CircleGeometry(1, 24); pudGeo.rotateX(-Math.PI / 2);
+    const pudSpots = [[64, 88, 3.2, 1.6], [150, 94, 4, 1.8], [121, 78, 1.6, 3.4], [118, 140, 1.8, 4], [86, 30, 3, 2], [180, 120, 3.4, 2], [40, 60, 2.6, 1.8], [210, 62, 3, 2]];
+    const pudMesh = new THREE.InstancedMesh(pudGeo, pudMat, pudSpots.length);
+    const pq = new THREE.Quaternion();
+    pudSpots.forEach((sp2, i) => {
+      mm4.compose(V3(sp2[0], 0.03, sp2[1]), pq, V3(sp2[2], 1, sp2[3]));
+      pudMesh.setMatrixAt(i, mm4);
+    });
+    pudMesh.instanceMatrix.needsUpdate = true;
+    pudMesh.receiveShadow = true;
+    worldGroup.add(pudMesh);
+  }
+
   // pond (west)
   const shore = new THREE.Mesh(new THREE.CircleGeometry(1, 36), std({ color: 0x4a4030, roughness: 1 }));
   shore.rotation.x = -Math.PI / 2; shore.scale.set(27.5, 17.5, 1);
@@ -722,7 +880,7 @@ function buildGround() {
   worldGroup.add(pond); shootEnv.push(pond);
 
   // quarry floor (south-east)
-  const quarry = new THREE.Mesh(new THREE.CircleGeometry(17, 36), std({ map: TEX.concrete, color: 0x9a938a, normalMap: TEX_N.concrete, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 1 }));
+  const quarry = new THREE.Mesh(new THREE.CircleGeometry(17, 36), std({ map: TEX.concrete, color: 0x9a938a, normalMap: TEX_N.concrete, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 1 }));
   quarry.rotation.x = -Math.PI / 2; quarry.scale.set(1.35, 1, 1);
   quarry.position.set(204, 0.025, 144); quarry.receiveShadow = true;
   worldGroup.add(quarry); shootEnv.push(quarry);
@@ -841,7 +999,7 @@ function buildBuildings() {
       const ch = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.18, 0.18), crossMat);
       ch.position.set(143.5, 22.9, 52); worldGroup.add(ch);
       const rose = new THREE.Mesh(new THREE.CircleGeometry(1.5, 20),
-        std({ color: 0x5a3410, emissive: 0xff9a50, emissiveIntensity: 1.4 }));
+        std({ map: TEX.rose, emissiveMap: TEX.rose, color: 0x553311, emissive: 0xffa050, emissiveIntensity: 1.15 }));
       rose.position.set(143.5, 6.4, 49.18); rose.rotation.y = Math.PI;
       worldGroup.add(rose);
     }
@@ -850,6 +1008,21 @@ function buildBuildings() {
       const canopy = new THREE.Mesh(new THREE.BoxGeometry(24, 0.35, 11), MAT.metalGrey);
       canopy.position.set(164.5, 4.4, 128); shadowed(canopy);
       worldGroup.add(canopy); shootEnv.push(canopy);
+      const gasTex = canvasTex(1024, 160, (gc, w, h) => {
+        gc.fillStyle = '#1e2229'; gc.fillRect(0, 0, w, h);
+        gc.strokeStyle = '#b23a2e'; gc.lineWidth = 7; gc.strokeRect(9, 9, w - 18, h - 18);
+        gc.textAlign = 'center';
+        gc.fillStyle = '#ffd98a';
+        gc.font = '900 84px system-ui, Arial';
+        gc.fillText('GAS \u00b7 DIESEL', w / 2, 88);
+        gc.font = '700 34px system-ui, Arial';
+        gc.fillStyle = '#9fb4d8';
+        gc.fillText('OPEN ALL NIGHT', w / 2, 132);
+      });
+      const gasSign = new THREE.Mesh(new THREE.BoxGeometry(10, 1.6, 0.18),
+        std({ map: gasTex, emissiveMap: gasTex, emissive: 0xffca7a, emissiveIntensity: 0.55, roughness: 0.6 }));
+      gasSign.position.set(164.5, 4.0, 124.85);
+      worldGroup.add(gasSign);
       [[154, 123], [175, 123], [154, 133], [175, 133]].forEach(p => {
         const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 4.4, 8), MAT.metalDark);
         pillar.position.set(p[0], 2.2, p[1]); shadowed(pillar);
@@ -903,7 +1076,7 @@ function buildCars() {
     const [x, z, a, color, stage] = s;
     const g = new THREE.Group();
     g.position.set(x, 0, z); g.rotation.y = a;
-    const paintMat = std({ map: TEX.carPaint, color: stage === 2 ? 0x4a4440 : color, normalMap: TEX_N.carPaint, normalScale: new THREE.Vector2(0.5, 0.5), roughnessMap: TEX_R.carPaint, roughness: stage === 2 ? 1.6 : 1.15, metalness: stage === 2 ? 0.15 : 0.45 });
+    const paintMat = std({ map: TEX.carPaint, color: stage === 2 ? 0x4a4440 : color, normalMap: TEX_N.carPaint, normalScale: new THREE.Vector2(0.22, 0.22), roughnessMap: TEX_R.carPaint, roughness: stage === 2 ? 1.6 : 1.15, metalness: stage === 2 ? 0.15 : 0.45 });
     const body = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.58, 4.4), paintMat);
     body.position.y = 0.62; shadowed(body);
     g.add(body); shootEnv.push(body);
@@ -1236,6 +1409,7 @@ function buildBarrels() {
   defs.forEach(def => {
     const g = new THREE.Group();
     g.position.set(def.x, 0, def.z);
+    g.rotation.y = rand(0, TAU);
     const isFuel = def.kind === 'fuel';
     const bodyMat = isFuel
       ? std({ map: TEX.rust, color: 0xb04034, normalMap: TEX_N.rust, normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: TEX_R.rust, roughness: 1, metalness: 0.4 })
@@ -1256,6 +1430,10 @@ function buildBarrels() {
         std({ color: 0xe8b64c, roughness: 0.6 }));
       stripe.position.y = 0.48;
       g.add(stripe);
+      const flabel = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.15),
+        new THREE.MeshBasicMaterial({ map: labelTexture('FUEL', '#ffd98a'), transparent: true }));
+      flabel.position.set(0, 0.52, 0.348);
+      g.add(flabel);
     } else {
       const coal = new THREE.Mesh(new THREE.CircleGeometry(0.27, 12),
         std({ color: 0x2a1408, emissive: 0xff5a18, emissiveIntensity: 1.6 }));
@@ -1469,8 +1647,8 @@ let flashOn = true, crouchOn = false;
 const vmGroup = new THREE.Group();
 let vmShotgun, vmPistol, muzzleFlashMesh, muzzleRefShot, muzzleRefPistol;
 function buildViewmodels() {
-  const vmMetal = std({ color: 0x24262a, roughness: 0.45, metalness: 0.85 });
-  const vmWood = std({ map: TEX.wood, color: 0x9a7a54, roughness: 0.8 });
+  const vmMetal = std({ map: TEX.rust, color: 0x596066, normalMap: TEX_N.rust, normalScale: new THREE.Vector2(0.5, 0.5), roughnessMap: TEX_R.rust, roughness: 0.85, metalness: 0.8 });
+  const vmWood = std({ map: TEX.wood, color: 0x9a7a54, normalMap: TEX_N.wood, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.8 });
   // shotgun
   vmShotgun = new THREE.Group();
   const recv = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.13, 0.5), vmMetal);
@@ -1573,9 +1751,9 @@ const clothTexShared = TEX.cloth; // woven fabric under cloth colours
 function makeZombieMesh(type) {
   const def = ZDEF[type];
   const s = def.scale;
-  const clothMat = std({ map: clothTexShared, color: def.cloth, roughness: 0.95 });
-  const skinMat = std({ color: def.skin, roughness: 0.75 });
-  const pantsMat = std({ color: 0x2e2c28, roughness: 1 });
+  const clothMat = std({ map: clothTexShared, color: def.cloth, roughness: 0.95, envMapIntensity: 0.3 });
+  const skinMat = std({ map: TEX.skin, color: def.skin, normalMap: TEX_N.skin, normalScale: new THREE.Vector2(0.35, 0.35), roughnessMap: TEX_R.skin, roughness: 1, envMapIntensity: 0.3 });
+  const pantsMat = std({ map: TEX.cloth, color: 0x59554e, roughness: 1, envMapIntensity: 0.25 });
   const eyeMat = std({ color: 0x1a0505, emissive: type === 'shambler' ? 0xffc46a : 0xff3524, emissiveIntensity: 2.2 });
   const group = new THREE.Group();
   const body = new THREE.Group();
@@ -1630,16 +1808,18 @@ function spawnZombie(type) {
   const def = ZDEF[type];
   const hpScale = Math.min(1 + 0.13 * (wave - 1), 2.2);
   const spScale = Math.min(1 + 0.025 * wave, 1.35);
-  let bx = 120, bz = 60, bd = -1;
-  for (let i = 0; i < 10; i++) {
+  let bx = SPAWN_POINTS[0][0], bz = SPAWN_POINTS[0][1], bestScore = 1e9;
+  for (let i = 0; i < 14; i++) {
     const p = SPAWN_POINTS[randi(0, SPAWN_POINTS.length - 1)];
     const d = Math.hypot(p[0] - player.pos.x, p[1] - player.pos.z);
-    if (d > bd) { bd = d; bx = p[0]; bz = p[1]; }
+    const score = d < 26 ? 1000 - d : Math.abs(d - 46);
+    if (score < bestScore) { bestScore = score; bx = p[0]; bz = p[1]; }
+    if (d >= 30 && d <= 62) break;
   }
   const parts = makeZombieMesh(type);
   const x = bx + rand(-3, 3), sz = bz + rand(-3, 3);
   parts.group.position.set(x, -1.7 * def.scale, sz);
-  const yaw = Math.atan2(player.pos.x - x, player.pos.z - z);
+  const yaw = Math.atan2(player.pos.x - x, player.pos.z - sz);
   parts.group.rotation.y = yaw;
   scene.add(parts.group);
   const z = {
@@ -1655,7 +1835,7 @@ function spawnZombie(type) {
     wanderT: 0, tx: x, tz: sz,
     atkCd: rand(0.3, 0.9), atkPh: 0, staggerT: 0, hitFlash: 0,
     riseT: 1, dead: false, deadT: 0, ph: rand(0, TAU),
-    groanT: rand(2, 7), senseT: rand(0, 0.15), canSee: false,
+    groanT: rand(2, 7), senseT: rand(0, 0.15), canSee: false, stuckT: 0, detourT: 0, detourSide: 1,
     fallAxis: Math.random() < 0.5 ? 1 : -1, fallRoll: rand(-0.4, 0.4)
   };
   parts.hit.userData.zref = z;
@@ -1847,6 +2027,7 @@ function explodeBarrel(b) {
 let state = 'loading'; // loading | menu | playing | paused | over
 let wave = 1, score = 0, kills = 0;
 let queue = [], spawnTimer = 0, interT = 0;
+let waveTotal = 0, waveSpawned = 0;
 let hurtCd = 0, dmgFlashVal = 0, elapsed = 0, groanGlobalT = 0;
 let started = false;
 
@@ -1860,6 +2041,7 @@ function startWave(n) {
   for (let i = 0; i < runners; i++) queue.push('runner');
   while (queue.length < total) queue.push('shambler');
   queue.sort(() => Math.random() - 0.5);
+  waveTotal = total; waveSpawned = 0;
   spawnTimer = 0.8;
   interT = 0;
   showBanner('WAVE ' + n, total + ' DEAD RISING');
@@ -1884,7 +2066,7 @@ function resetGame(start) {
   flashOn = true; crouchOn = false;
   $('btnLight').classList.add('on');
   $('btnCrouch').classList.remove('on');
-  score = 0; kills = 0; wave = 1; queue = []; interT = 0;
+  score = 0; kills = 0; wave = 1; queue = []; interT = 0; waveTotal = 0; waveSpawned = 0;
   hurtCd = 0; dmgFlashVal = 0;
   addPickup('health', 60, 75);
   addPickup('shells', 72, 77);
@@ -2570,9 +2752,12 @@ function updateZombies(dt) {
       tx = z.tx; tz = z.tz; spd = z.speed * 0.34;
     }
     if (z.staggerT > 0) spd *= 0.15;
-    const want = Math.atan2(tx - z.pos.x, tz - z.pos.z);
+    let want = Math.atan2(tx - z.pos.x, tz - z.pos.z);
+    z.detourT = Math.max(0, (z.detourT || 0) - dt);
+    if (z.detourT > 0) want += (z.detourSide || 1) * 1.35;
     z.face = turnToward(z.face, want, def.turn * dt);
-    const movingSpd = z.state === 'wander' ? spd : spd;
+    const movingSpd = spd;
+    const px0 = z.pos.x, pz0 = z.pos.z;
     z.pos.x += Math.sin(z.face) * movingSpd * dt;
     z.pos.z += Math.cos(z.face) * movingSpd * dt;
     // knockback
@@ -2580,6 +2765,18 @@ function updateZombies(dt) {
     z.pos.z += z.vel.z * dt;
     z.vel.multiplyScalar(Math.max(0, 1 - 5 * dt));
     collideCircle(z.pos, def.r);
+    // stuck against a building? steer around it instead of pushing forever
+    if (z.staggerT <= 0 && spd > 0.5 && z.state !== 'wander') {
+      const moved = Math.hypot(z.pos.x - px0, z.pos.z - pz0);
+      if (moved < spd * dt * 0.35) {
+        z.stuckT = (z.stuckT || 0) + dt;
+        if (z.stuckT > 1.1) {
+          z.stuckT = 0;
+          z.detourT = 1.3;
+          z.detourSide = Math.random() < 0.5 ? -1 : 1;
+        }
+      } else z.stuckT = 0;
+    }
     z.group.rotation.y = z.face;
     z.ph += dt * (2 + movingSpd * 1.6);
 
@@ -2666,10 +2863,14 @@ function updateGameplay(dt) {
   } else if (queue.length > 0 && alive < maxAlive) {
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
-      spawnZombie(queue.pop());
+      try {
+        spawnZombie(queue[queue.length - 1]);
+        queue.pop();
+        waveSpawned++;
+      } catch (err) { console.error('zombie spawn failed', err); }
       spawnTimer = rand(0.65, 1.35);
     }
-  } else if (queue.length === 0 && alive === 0 && started) {
+  } else if (queue.length === 0 && alive === 0 && started && waveTotal > 0 && waveSpawned >= waveTotal) {
     const bonus = 200 + wave * 50;
     score += bonus;
     showBanner('WAVE CLEARED', '+' + bonus + ' BONUS');
@@ -2813,6 +3014,82 @@ function setProgress(pct, msg) {
 }
 const nextFrame = () => new Promise(r => requestAnimationFrame(r));
 
+
+function loadImage(src) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res(im);
+    im.onerror = rej;
+    im.src = src;
+  });
+}
+async function loadPhotoTextures() {
+  const D = window.__PHOTO_DATA__ || {};
+  async function photoTex(key, rx, ry) {
+    if (!D[key]) return null;
+    try {
+      const img = await loadImage(D[key]);
+      const t = new THREE.CanvasTexture(img);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rx, ry);
+      t.encoding = THREE.sRGBEncoding;
+      t.anisotropy = MAX_ANISO;
+      return t;
+    } catch (e) { return null; }
+  }
+  const building = await photoTex('building', 2, 1);
+  if (building) {
+    TEX.brick = building;
+    MAT.brick.map = building;
+    MAT.brick.normalScale.set(0.3, 0.3);
+    MAT.brick.needsUpdate = true;
+    MAT.concrete.map = building;
+    MAT.concrete.color.set(0x8f8f8f);
+    MAT.concrete.normalScale.set(0.25, 0.25);
+    MAT.concrete.needsUpdate = true;
+  }
+  const road = await photoTex('road', 1, 1);
+  if (road) TEX.asphalt = road;
+  const car = await photoTex('car', 1, 1);
+  if (car) TEX.carPaint = car;
+  const fire = await photoTex('fire', 1, 1);
+  if (fire) { MAT.flame.map = fire; MAT.flame.needsUpdate = true; }
+}
+function makeEnvironment() {
+  try {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 0, 0, 512);
+    gr.addColorStop(0, '#0d1626');
+    gr.addColorStop(0.48, '#26344e');
+    gr.addColorStop(0.56, '#4a4034');
+    gr.addColorStop(0.64, '#241f18');
+    gr.addColorStop(1, '#14110d');
+    g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
+    const mg = g.createRadialGradient(300, 120, 4, 300, 120, 130);
+    mg.addColorStop(0, 'rgba(232,240,255,0.95)');
+    mg.addColorStop(0.18, 'rgba(190,205,240,0.5)');
+    mg.addColorStop(1, 'rgba(190,205,240,0)');
+    g.fillStyle = mg; g.fillRect(0, 0, 1024, 512);
+    const wg = g.createRadialGradient(760, 300, 10, 760, 300, 360);
+    wg.addColorStop(0, 'rgba(240,170,90,0.28)');
+    wg.addColorStop(1, 'rgba(240,170,90,0)');
+    g.fillStyle = wg; g.fillRect(0, 180, 1024, 332);
+    for (let i = 0; i < 320; i++) {
+      g.fillStyle = 'rgba(220,232,255,' + rand(0.25, 0.9) + ')';
+      g.fillRect(Math.random() * 1024, Math.random() * 230, rand(1, 2.4), rand(1, 2.4));
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.encoding = THREE.sRGBEncoding;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    scene.environment = pmrem.fromEquirectangular(tex).texture;
+    tex.dispose();
+    pmrem.dispose();
+  } catch (e) { console.warn('environment failed', e); }
+}
+
 async function boot() {
   let tipIdx = 0;
   const tipTimer = setInterval(() => {
@@ -2823,6 +3100,8 @@ async function boot() {
   setProgress(6, 'Painting textures\u2026');
   await nextFrame();
   setProgress(18, 'Pouring asphalt and dirt\u2026');
+  await loadPhotoTextures();
+  makeEnvironment();
   buildGround();
   await nextFrame();
   setProgress(38, 'Raising Ravenwood\u2026');
@@ -2842,6 +3121,7 @@ async function boot() {
   setProgress(94, 'Waking the hunter\u2026');
   resetGame(false);
   await nextFrame();
+  scene.traverse(o => { if (o.isMesh && o.material && 'envMapIntensity' in o.material) o.material.envMapIntensity = 0.35; });
   setProgress(100, 'The dead are waiting.');
   clearInterval(tipTimer);
   const btn = $('btnPlay');
