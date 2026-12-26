@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "budgetBytes": 1050673152,
+  "budgetNote": "Sized for a <=1 GiB external-asset budget. Nothing in these packs is embedded in index.html; packs stream from the CDN/Release base URLs below and every file declares the procedural fallback already built into the game.",
+  "baseUrl": "https://cdn.jsdelivr.net/gh/Farook13/Terrain3D@arena/2a2e8c6a-terrain3d/project/zombie_hunter/web/assets-packs/",
+  "releaseBaseUrl": "https://github.com/Farook13/Terrain3D/releases/download/zombie-assets-v1/",
+  "packs": [
+    {
+      "id": "core-pbr-textures",
+      "title": "Core PBR surfaces (KTX2/Basis + WebP fallback)",
+      "bytes": 268435456,
+      "priority": "high",
+      "format": "KTX2 (uastc) preferred, .webp/PNG 2K fallback",
+      "fallback": "procedural canvas PBR maps in game.js (dirt/asphalt/brick/concrete/stone/wood/roof/rust/carcPaint)",
+      "files": [
+        { "name": "building_wall", "path": "core-pbr-textures/building_wall.ktx2", "bytes": 33554432, "fallback": "procedural:brick+photo-jpeg" },
+        { "name": "road_asphalt", "path": "core-pbr-textures/road_asphalt.ktx2", "bytes": 33554432, "fallback": "procedural:asphalt" },
+        { "name": "concrete_panels", "path": "core-pbr-textures/concrete_panels.ktx2", "bytes": 25165824, "fallback": "procedural:concrete" },
+        { "name": "stone_blocks", "path": "core-pbr-textures/stone_blocks.ktx2", "bytes": 25165824, "fallback": "procedural:stone" },
+        { "name": "weathered_wood", "path": "core-pbr-textures/weathered_wood.ktx2", "bytes": 25165824, "fallback": "procedural:wood" },
+        { "name": "rust_metal_carpaint", "path": "core-pbr-textures/rust_metal_carpaint.ktx2", "bytes": 25165824, "fallback": "procedural:rust+carPaint" },
+        { "name": "bark_skin_cloth", "path": "core-pbr-textures/bark_skin_cloth.ktx2", "bytes": 25165824, "fallback": "procedural:bark+skin+cloth" },
+        { "name": "ground_detail_atlas", "path": "core-pbr-textures/ground_detail_atlas.ktx2", "bytes": 25165824, "fallback": "procedural:dirt+sandbag+roof" }
+      ]
+    },
+    {
+      "id": "town-props-architecture",
+      "title": "Town architecture + props (glTF, Draco/meshopt)",
+      "bytes": 356515840,
+      "priority": "medium",
+      "format": "glTF/GLB meshopt, 1K-2K PBR, LOD0/LOD1/LOD2",
+      "fallback": "built-in low-poly procedural town (buildings/cars/props in game.js)",
+      "files": [
+        { "name": "houses_gas_church_set", "path": "town-props-architecture/houses_gas_church_set.glb", "bytes": 83886080, "fallback": "procedural:buildings" },
+        { "name": "vehicles_rusty_set", "path": "town-props-architecture/vehicles_rusty_set.glb", "bytes": 58720256, "fallback": "procedural:cars" },
+        { "name": "street_props_lamps_signs", "path": "town-props-architecture/street_props_lamps_signs.glb", "bytes": 50331648, "fallback": "procedural:lamps+signs+curbs" },
+        { "name": "cemetery_watchtower_set", "path": "town-props-architecture/cemetery_watchtower_set.glb", "bytes": 41943040, "fallback": "procedural:tombstones+tower" },
+        { "name": "vegetation_trees_grass", "path": "town-props-architecture/vegetation_trees_grass.glb", "bytes": 58720256, "fallback": "procedural:grass-cards+trees" },
+        { "name": "interior_safehouse_kit", "path": "town-props-architecture/interior_safehouse_kit.glb", "bytes": 62914560, "fallback": "procedural:crates+sandbags" }
+      ]
+    },
+    {
+      "id": "characters-zombie-rigs",
+      "title": "Zombie characters (rigged glTF + animation clips)",
+      "bytes": 213909504,
+      "priority": "medium",
+      "format": "glTF skinned, meshopt, clips: idle/walk/run/attack/hit/death/rise",
+      "fallback": "articulated box-rig zombies in game.js (shambler/runner/brute)",
+      "files": [
+        { "name": "zombie_shambler_rig", "path": "characters-zombie-rigs/zombie_shambler_rig.glb", "bytes": 75497472, "fallback": "procedural:shambler" },
+        { "name": "zombie_runner_rig", "path": "characters-zombie-rigs/zombie_runner_rig.glb", "bytes": 67108864, "fallback": "procedural:runner" },
+        { "name": "zombie_brute_rig", "path": "characters-zombie-rigs/zombie_brute_rig.glb", "bytes": 71267328, "fallback": "procedural:brute" }
+      ]
+    },
+    {
+      "id": "audio-packs",
+      "title": "Audio packs (streamed OGG/WAV, synth fallback built in)",
+      "bytes": 150994944,
+      "priority": "low",
+      "format": "OGG Opus 96-128kbps loops, WAV one-shots; WebAudio bus mixer (Master/SFX/Foley/Ambience)",
+      "fallback": "synthesized WebAudio SFX in game.js (src/audio/audio-bus.js routing)",
+      "files": [
+        { "name": "shotgun_pump_reload", "path": "audio-packs/shotgun_pump_reload.ogg", "bytes": 25165824, "fallback": "synth:shotgun+reloadShotgun" },
+        { "name": "pistol_handling", "path": "audio-packs/pistol_handling.ogg", "bytes": 16777216, "fallback": "synth:pistol+reloadPistol" },
+        { "name": "footsteps_surfaces", "path": "audio-packs/footsteps_surfaces.ogg", "bytes": 20971520, "fallback": "synth:step (surface-filtered)" },
+        { "name": "ambience_wind_town", "path": "audio-packs/ambience_wind_town.ogg", "bytes": 41943040, "fallback": "synth:wind-loop" },
+        { "name": "zombie_vocals_hits", "path": "audio-packs/zombie_vocals_hits.ogg", "bytes": 25165824, "fallback": "synth:groan+hit+flesh" },
+        { "name": "ui_stingers_explosions", "path": "audio-packs/ui_stingers_explosions.ogg", "bytes": 20971520, "fallback": "synth:sting+clear+explosion" }
+      ]
+    },
+    {
+      "id": "vfx-weather-ui",
+      "title": "VFX, weather and UI art (sprites/volumetric cards)",
+      "bytes": 60817408,
+      "priority": "low",
+      "format": "PNG/WebP atlases + glTF light-cone cards",
+      "fallback": "procedural sprites (flame/glow/muzzle) and CSS HUD",
+      "files": [
+        { "name": "fire_smoke_sparks_atlas", "path": "vfx-weather-ui/fire_smoke_sparks_atlas.webp", "bytes": 20971520, "fallback": "procedural:flame-sprites" },
+        { "name": "rain_fog_cards", "path": "vfx-weather-ui/rain_fog_cards.webp", "bytes": 16777216, "fallback": "procedural:fog+none" },
+        { "name": "muzzle_tracer_sprites", "path": "vfx-weather-ui/muzzle_tracer_sprites.webp", "bytes": 8388608, "fallback": "procedural:muzzle-flash" },
+        { "name": "hud_icons_fonts", "path": "vfx-weather-ui/hud_icons_fonts.woff2", "bytes": 14680064, "fallback": "system-ui CSS HUD" }
+      ]
+    }
+  ]
+}

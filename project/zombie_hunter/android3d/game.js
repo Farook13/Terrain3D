@@ -28,13 +28,13 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.22;
+renderer.toneMappingExposure = 1.18;
 $('scene').appendChild(renderer.domElement);
 const MAX_ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x070b16);
-scene.fog = new THREE.FogExp2(0x0a101d, 0.0105);
+scene.fog = new THREE.FogExp2(0x0a101d, 0.0088);
 
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.05, 900);
 camera.rotation.order = 'YXZ';
@@ -967,7 +967,8 @@ function buildBuildings() {
     const [x, z, w, d, h, wallKey, type] = bd;
     const g = new THREE.Group();
     g.position.set(x, 0, z);
-    const side = wallMatFor[wallKey] || MAT.brick;
+    const sideBase = wallMatFor[wallKey] || MAT.brick;
+    const side = (window.UVMaterials && sideBase.map) ? window.UVMaterials.wallVariant(sideBase, w, h, d) : sideBase;
     const roofM = type === 'church' ? MAT.roofDark : MAT.roof;
     const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [side, side, roofM, side, side, side]);
     box.position.y = h / 2;
@@ -986,7 +987,7 @@ function buildBuildings() {
     addRectCollider(x, z, w, d);
 
     if (type === 'church') {
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(6.5, 15, 6.5), MAT.stone);
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(6.5, 15, 6.5), (window.UVMaterials && MAT.stone.map) ? window.UVMaterials.wallVariant(MAT.stone, 6.5, 15, 6.5) : MAT.stone);
       tower.position.set(143.5, 7.5, 52); shadowed(tower);
       worldGroup.add(tower); shootEnv.push(tower);
       addRectCollider(143.5, 52, 6.5, 6.5);
@@ -1296,7 +1297,8 @@ function buildProps() {
   // town well
   const well = new THREE.Group();
   well.position.set(127.5, 0, 88);
-  const wbase = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 1.0, 14), MAT.stone);
+  const wellMat = (window.UVMaterials && MAT.stone.map) ? window.UVMaterials.cloneScaled(MAT.stone, 6, 1) : MAT.stone;
+  const wbase = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 1.0, 14), wellMat);
   wbase.position.y = 0.5; shadowed(wbase); well.add(wbase); shootEnv.push(wbase);
   const wdark = new THREE.Mesh(new THREE.CircleGeometry(0.82, 14), std({ color: 0x0a0d12, roughness: 0.3 }));
   wdark.rotation.x = -Math.PI / 2; wdark.position.y = 0.96; well.add(wdark);
@@ -1329,6 +1331,10 @@ function buildProps() {
     const spr = new THREE.Sprite(smat);
     spr.scale.set(1.7, 1.7, 1); spr.position.y = 4.65;
     g3.add(spr);
+    const coneMat = new THREE.MeshBasicMaterial({ color: 0xffb45e, transparent: true, opacity: 0.055, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.7, 4.4, 18, 1, true), coneMat);
+    cone.position.y = 2.35;
+    g3.add(cone);
     if (ls[2] === 1 && i < 4) {
       const pl = new THREE.PointLight(0xffb45e, 1.25, 22, 1.5);
       pl.position.y = 4.5;
@@ -1336,7 +1342,7 @@ function buildProps() {
     }
     worldGroup.add(g3);
     circleColliders.push({ x: ls[0], z: ls[1], r: 0.22 });
-    lampFx.push({ headMat, smat, faulty: ls[2] === 1, ph: rand(0, TAU) });
+    lampFx.push({ headMat, smat, coneMat, faulty: ls[2] === 1, ph: rand(0, TAU) });
   });
 
   // grass tufts: instanced crossed blade cards
@@ -1537,15 +1543,38 @@ function clearParticles() {
 
 /* ================= audio (synthesized) ================= */
 let AC = null, masterGain = null, noiseBuf = null, windStarted = false;
+let __bus = null, busSfx = null, busFoley = null, busAmbience = null;
+const _sfxCd = {};
+function sfxReady(name, gapS) {
+  const n = performance.now();
+  if (_sfxCd[name] && n - _sfxCd[name] < gapS * 1000) return false;
+  _sfxCd[name] = n;
+  return true;
+}
+function busDest(kind) {
+  if (kind === 'foley' && busFoley) return busFoley;
+  if (kind === 'ambience' && busAmbience) return busAmbience;
+  return busSfx || masterGain;
+}
+function busOut(kind, pan) {
+  if (pan !== undefined && pan !== null && __bus) return __bus.pan(pan, busDest(kind));
+  return busDest(kind);
+}
 function ensureAudio() {
   try {
     if (!AC) {
       AC = new (window.AudioContext || window.webkitAudioContext)();
-      const comp = AC.createDynamicsCompressor();
-      comp.threshold.value = -18; comp.ratio.value = 8;
-      comp.connect(AC.destination);
-      masterGain = AC.createGain(); masterGain.gain.value = 0.85;
-      masterGain.connect(comp);
+      if (window.AudioBus) {
+        __bus = new window.AudioBus(AC);
+        busSfx = __bus.sfx; busFoley = __bus.foley; busAmbience = __bus.ambience;
+        masterGain = __bus.master;
+      } else {
+        const comp = AC.createDynamicsCompressor();
+        comp.threshold.value = -18; comp.ratio.value = 8;
+        comp.connect(AC.destination);
+        masterGain = AC.createGain(); masterGain.gain.value = 0.85;
+        masterGain.connect(comp);
+      }
       const len = AC.sampleRate;
       noiseBuf = AC.createBuffer(1, len, AC.sampleRate);
       const d = noiseBuf.getChannelData(0);
@@ -1555,24 +1584,24 @@ function ensureAudio() {
     if (!windStarted) startWind();
   } catch (e) { AC = null; }
 }
-function playNoise(dur, freq, gainVal, type, rate) {
+function playNoise(dur, freq, gainVal, type, rate, busKind, pan) {
   if (!AC || !noiseBuf) return;
   try {
     const src = AC.createBufferSource();
     src.buffer = noiseBuf;
-    src.playbackRate.value = rate || 1;
+    src.playbackRate.value = (rate || 1) * rand(0.92, 1.08);
     src.loop = true;
     const f = AC.createBiquadFilter(); f.type = type || 'lowpass'; f.frequency.value = freq;
     const g = AC.createGain();
     const t0 = AC.currentTime;
     g.gain.setValueAtTime(gainVal, t0);
     g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-    src.connect(f); f.connect(g); g.connect(masterGain);
+    src.connect(f); f.connect(g); g.connect(busOut(busKind, pan));
     src.start(t0, Math.random() * 0.5);
     src.stop(t0 + dur + 0.05);
   } catch (e) {}
 }
-function playTone(freq, dur, gainVal, type, slideTo, delay) {
+function playTone(freq, dur, gainVal, type, slideTo, delay, busKind, pan) {
   if (!AC) return;
   try {
     const t0 = AC.currentTime + (delay || 0);
@@ -1582,7 +1611,7 @@ function playTone(freq, dur, gainVal, type, slideTo, delay) {
     if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
     g.gain.setValueAtTime(gainVal, t0);
     g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-    o.connect(g); g.connect(masterGain);
+    o.connect(g); g.connect(busOut(busKind, pan));
     o.start(t0); o.stop(t0 + dur + 0.05);
   } catch (e) {}
 }
@@ -1597,7 +1626,7 @@ function startWind() {
     const lfo = AC.createOscillator(); lfo.frequency.value = 0.09;
     const lfoG = AC.createGain(); lfoG.gain.value = 0.02;
     lfo.connect(lfoG); lfoG.connect(g.gain);
-    src.connect(f); f.connect(g); g.connect(masterGain);
+    src.connect(f); f.connect(g); g.connect(busDest('ambience'));
     src.start();
   } catch (e) {}
 }
@@ -1620,15 +1649,15 @@ const SFX = {
     setTimeout(() => playTone(330, 0.05, 0.18, 'square'), 260);
   },
   switchW() { playTone(430, 0.06, 0.16, 'square'); playNoise(0.06, 1200, 0.12, 'bandpass'); },
-  hit(crit) { playTone(crit ? 320 : 190, 0.09, crit ? 0.45 : 0.25, 'sawtooth', 75); },
+  hit(crit) { if (!sfxReady('hit', 0.05)) return; playTone(crit ? 320 : 190, 0.09, crit ? 0.45 : 0.25, 'sawtooth', 75); },
   flesh() { playNoise(0.1, 500, 0.3); },
   hurt() { playTone(150, 0.18, 0.4, 'sawtooth', 60); playNoise(0.12, 480, 0.25); },
-  step(sprint, crouch) { playNoise(0.07, 420, crouch ? 0.05 : (sprint ? 0.16 : 0.1)); },
+  step(sprint, crouch, surfaceFreq) { playNoise(0.07, surfaceFreq || 420, crouch ? 0.05 : (sprint ? 0.16 : 0.1), 'lowpass', 1, 'foley'); },
   jump() { playNoise(0.09, 700, 0.1); },
   land() { playNoise(0.12, 380, 0.22); },
   pickup() { playTone(660, 0.09, 0.22, 'sine'); setTimeout(() => playTone(990, 0.13, 0.2, 'sine'), 80); },
   explosion() { playNoise(0.9, 240, 1.0); playTone(85, 0.65, 0.85, 'sine', 28); },
-  groan(v) { playTone(rand(62, 100), rand(0.5, 0.9), v, 'sawtooth', rand(42, 68)); },
+  groan(v, pan) { if (!sfxReady('groan', 0.4)) return; playTone(rand(62, 100) * rand(0.94, 1.06), rand(0.5, 0.9), v, 'sawtooth', rand(42, 68), 0, 'sfx', pan); },
   sting() { playTone(98, 0.8, 0.35, 'sawtooth', 62); playTone(147, 0.8, 0.22, 'sawtooth', 96); },
   clear() { playTone(523, 0.18, 0.25, 'sine'); setTimeout(() => playTone(659, 0.18, 0.25, 'sine'), 140); setTimeout(() => playTone(784, 0.3, 0.28, 'sine'), 280); }
 };
@@ -1713,7 +1742,7 @@ const player = {
   yaw: -1.0, pitch: 0,
   hp: 100, maxHp: 100,
   stamina: 100, exhausted: false,
-  grounded: true, crouching: false,
+  grounded: true, crouching: false, lastGroundAt: 0, coyote: 0.12,
   eye: 1.62, bobPh: 0, bobY: 0, stepAcc: 0,
   lastHurt: -99, shake: 0, dead: false
 };
@@ -1727,7 +1756,7 @@ function resetPlayer() {
   player.yaw = -1.0; player.pitch = 0;
   player.hp = player.maxHp;
   player.stamina = 100; player.exhausted = false;
-  player.grounded = true; player.crouching = false;
+  player.grounded = true; player.crouching = false; player.lastGroundAt = 0;
   player.eye = 1.62; player.bobPh = 0; player.bobY = 0; player.stepAcc = 0;
   player.lastHurt = -99; player.shake = 0; player.dead = false;
   document.body.classList.remove('lowhp');
@@ -1751,8 +1780,8 @@ const clothTexShared = TEX.cloth; // woven fabric under cloth colours
 function makeZombieMesh(type) {
   const def = ZDEF[type];
   const s = def.scale;
-  const clothMat = std({ map: clothTexShared, color: def.cloth, roughness: 0.95, envMapIntensity: 0.3 });
-  const skinMat = std({ map: TEX.skin, color: def.skin, normalMap: TEX_N.skin, normalScale: new THREE.Vector2(0.35, 0.35), roughnessMap: TEX_R.skin, roughness: 1, envMapIntensity: 0.3 });
+  const clothMat = std({ map: clothTexShared, color: def.cloth, roughness: 0.95, emissive: 0x141210, emissiveIntensity: 0.35, envMapIntensity: 0.3 });
+  const skinMat = std({ map: TEX.skin, color: def.skin, normalMap: TEX_N.skin, normalScale: new THREE.Vector2(0.35, 0.35), roughnessMap: TEX_R.skin, roughness: 1, emissive: 0x201208, emissiveIntensity: 0.5, envMapIntensity: 0.3 });
   const pantsMat = std({ map: TEX.cloth, color: 0x59554e, roughness: 1, envMapIntensity: 0.25 });
   const eyeMat = std({ color: 0x1a0505, emissive: type === 'shambler' ? 0xffc46a : 0xff3524, emissiveIntensity: 2.2 });
   const group = new THREE.Group();
@@ -2163,6 +2192,7 @@ function showBanner(title, sub) {
   b.classList.add('show');
 }
 function showHitmarker(crit) {
+  if (window.CrosshairUI) { window.CrosshairUI.hit(crit); return; }
   const h = $('hitmarker');
   h.className = crit ? 'crit' : '';
   h.style.opacity = '1';
@@ -2332,6 +2362,7 @@ function fireWeapon() {
   fireCd = w.rate;
   muzzleT = 0.055;
   recoil = Math.min(0.16, recoil + w.kick);
+  if (window.CrosshairUI) window.CrosshairUI.kick(weaponName === 'shotgun' ? 16 : 7);
   player.pitch = clamp(player.pitch + w.kick * 0.14, -1.45, 1.45);
   player.yaw += rand(-0.004, 0.004) * (weaponName === 'shotgun' ? 2 : 1);
   player.shake = Math.min(1, player.shake + (weaponName === 'shotgun' ? 0.22 : 0.08));
@@ -2343,17 +2374,21 @@ function fireWeapon() {
   _right.setFromMatrixColumn(camera.matrixWorld, 0);
   _up.setFromMatrixColumn(camera.matrixWorld, 1);
   const muzzle = muzzleWorldPos();
-  burst(_tmp.copy(_org).addScaledVector(_right, 0.3).addScaledVector(_up, -0.18), 0xd8a83c, 2, 1.2, 0.45, 0.025, 9);
+  burst(_tmp.copy(_org).addScaledVector(_right, 0.3).addScaledVector(_up, -0.18), 0xd8a83c, weaponName === 'shotgun' ? 5 : 2, 1.2, 0.45, 0.025, 9); // shell ejection
 
   const envList = shootEnv;
   const zList = [];
   for (const z of zombies) if (!z.dead && z.riseT < 0.6) zList.push(z.hitMesh);
 
   for (let pellet = 0; pellet < w.pellets; pellet++) {
-    _dir.copy(_fwd)
-      .addScaledVector(_right, (Math.random() + Math.random() - 1) * w.spread)
-      .addScaledVector(_up, (Math.random() + Math.random() - 1) * w.spread)
-      .normalize();
+    let ox = (Math.random() + Math.random() - 1) * w.spread;
+    let oy = (Math.random() + Math.random() - 1) * w.spread;
+    if (window.ShotgunSpread) {
+      const sp = window.ShotgunSpread.effective(w.spread, { sprinting: player.sprinting, moving: Math.hypot(player.vel.x, player.vel.z) > 0.5, recoil: recoil });
+      const oo = window.ShotgunSpread.offset(sp);
+      ox = oo[0]; oy = oo[1];
+    }
+    _dir.copy(_fwd).addScaledVector(_right, ox).addScaledVector(_up, oy).normalize();
     raycaster.set(_org, _dir);
     raycaster.far = w.range + 60;
     const hits = raycaster.intersectObjects(envList.concat(zList), false);
@@ -2568,13 +2603,16 @@ function updatePlayer(dt) {
   player.vel.x = lerp(player.vel.x, wx, f);
   player.vel.z = lerp(player.vel.z, wz, f);
 
-  // gravity / jump
+  // gravity / jump (120 ms coyote time so edges feel fair)
   player.vel.y -= 20 * dt;
+  if (player.grounded) player.lastGroundAt = elapsed;
   if (jumpQueued) {
     jumpQueued = false;
-    if (player.grounded && !crouching) {
+    const coyoteOk = window.Capsule ? window.Capsule.coyoteOk(player.lastGroundAt, elapsed, player.coyote) : (elapsed - player.lastGroundAt) <= 0.12;
+    if ((player.grounded || coyoteOk) && !crouching) {
       player.vel.y = 6.4;
       player.grounded = false;
+      player.lastGroundAt = -99;
       SFX.jump();
     }
   }
@@ -2591,6 +2629,7 @@ function updatePlayer(dt) {
     player.pos.y = 0;
     player.vel.y = 0;
     player.grounded = true;
+    player.lastGroundAt = elapsed;
   }
   collideCircle(player.pos, PLAYER_R);
 
@@ -2603,7 +2642,7 @@ function updatePlayer(dt) {
     const stride = crouching ? 3.0 : (player.sprinting ? 2.3 : 2.0);
     if (player.stepAcc > stride) {
       player.stepAcc = 0;
-      SFX.step(player.sprinting, crouching);
+      SFX.step(player.sprinting, crouching, ((player.pos.z > 82 && player.pos.z < 98) || (player.pos.x > 114 && player.pos.x < 126)) ? 255 : 430);
       hearNoise(player.pos.x, player.pos.z, crouching ? 4 : (player.sprinting ? 15 : 8));
     }
   } else {
@@ -2611,7 +2650,7 @@ function updatePlayer(dt) {
   }
   // crouch eye height
   const targetEye = crouching ? 0.98 : 1.62;
-  player.eye = lerp(player.eye, targetEye, 1 - Math.exp(-10 * dt));
+  player.eye = window.Capsule ? window.Capsule.approach(player.eye, targetEye, dt, 10) : lerp(player.eye, targetEye, 1 - Math.exp(-10 * dt));
 
   // sprint FOV kick
   const targetFov = (player.sprinting && hSpeed > 4) ? 82 : 75;
@@ -2644,7 +2683,9 @@ function updatePlayer(dt) {
   recoil = Math.max(0, recoil - dt * 0.55);
   const bobX = Math.sin(player.bobPh * 0.5) * 0.008 * (hSpeed > 0.4 ? 1 : 0);
   const bobYv = Math.abs(Math.sin(player.bobPh)) * 0.012 * (hSpeed > 0.4 ? 1 : 0);
-  vmGroup.position.set(0.27 + bobX, -0.24 - bobYv - (crouching ? 0.03 : 0), -0.5 + recoil * 0.55);
+  const vmX = camera.aspect < 0.9 ? 0.19 : 0.27;
+  const vmZ = camera.aspect < 0.9 ? -0.58 : -0.5;
+  vmGroup.position.set(vmX + bobX, -0.24 - bobYv - (crouching ? 0.03 : 0), vmZ + recoil * 0.55);
   let vmRotX = recoil * 1.1;
   if (reloadT > 0) {
     const p = 1 - reloadT / reloadDur;
@@ -2669,8 +2710,11 @@ function updatePlayer(dt) {
     const sc = weaponName === 'shotgun' ? rand(0.5, 0.75) : rand(0.35, 0.5);
     muzzleFlashMesh.scale.set(sc, sc, 1);
     muzzleFlashMesh.material.rotation = rand(0, TAU);
-    transientLight.position.copy(mp);
-    transientLight.intensity = 1.6;
+    // one pooled point light, refreshed only when dim: short-lived + throttled
+    if (transientLight.intensity < 1.2) {
+      transientLight.position.copy(mp);
+      transientLight.intensity = 1.6;
+    }
   } else {
     muzzleFlashMesh.visible = false;
   }
@@ -2780,18 +2824,22 @@ function updateZombies(dt) {
     z.group.rotation.y = z.face;
     z.ph += dt * (2 + movingSpd * 1.6);
 
-    // animation
-    const sw = Math.sin(z.ph) * 0.55;
-    z.legL.rotation.x = sw * (z.state === 'wander' ? 0.6 : 1);
-    z.legR.rotation.x = -sw * (z.state === 'wander' ? 0.6 : 1);
-    const baseArm = z.type === 'runner' ? -0.55 : -1.15;
-    const armSwing = Math.sin(z.ph * 0.9 + (z.armL === z.armL ? 0 : 0)) * 0.22;
-    z.armL.rotation.x = baseArm + Math.sin(z.ph) * 0.18 - z.atkPh * 0.45;
-    z.armR.rotation.x = baseArm - Math.sin(z.ph) * 0.18 - z.atkPh * 0.45;
-    z.armL.rotation.z = 0.15 + Math.sin(z.ph * 0.7) * 0.08;
-    z.armR.rotation.z = -0.15 - Math.cos(z.ph * 0.7) * 0.08;
-    z.body.rotation.x = (z.type === 'runner' ? 0.18 : 0) + z.atkPh * 0.3 + Math.sin(z.ph * 0.5) * 0.04;
-    z.body.rotation.z = Math.sin(z.ph * 0.8) * 0.05;
+    // animation (LOD: beyond ~42 m limbs update at half rate — same rig, less CPU)
+    const lodD = Math.hypot(player.pos.x - z.pos.x, player.pos.z - z.pos.z);
+    z.lodT = (z.lodT || 0) + dt;
+    if (lodD <= 42 || z.lodT >= 0.033) {
+      z.lodT = 0;
+      const sw = Math.sin(z.ph) * 0.55;
+      z.legL.rotation.x = sw * (z.state === 'wander' ? 0.6 : 1);
+      z.legR.rotation.x = -sw * (z.state === 'wander' ? 0.6 : 1);
+      const baseArm = z.type === 'runner' ? -0.55 : -1.15;
+      z.armL.rotation.x = baseArm + Math.sin(z.ph) * 0.18 - z.atkPh * 0.45;
+      z.armR.rotation.x = baseArm - Math.sin(z.ph) * 0.18 - z.atkPh * 0.45;
+      z.armL.rotation.z = 0.15 + Math.sin(z.ph * 0.7) * 0.08;
+      z.armR.rotation.z = -0.15 - Math.cos(z.ph * 0.7) * 0.08;
+      z.body.rotation.x = (z.type === 'runner' ? 0.18 : 0) + z.atkPh * 0.3 + Math.sin(z.ph * 0.5) * 0.04;
+      z.body.rotation.z = Math.sin(z.ph * 0.8) * 0.05;
+    }
 
     // attack
     const dp2 = Math.hypot(player.pos.x - z.pos.x, player.pos.z - z.pos.z);
@@ -2810,7 +2858,11 @@ function updateZombies(dt) {
   }
   if (nearestGroan && groanGlobalT <= 0 && nearestGD < 26) {
     groanGlobalT = 0.55;
-    SFX.groan(clamp(0.3 - nearestGD * 0.009, 0.05, 0.28));
+    const dxg = nearestGroan.pos.x - player.pos.x, dzg = nearestGroan.pos.z - player.pos.z;
+    const rightComp = dxg * Math.cos(player.yaw) - dzg * Math.sin(player.yaw);
+    const fwdComp = -dxg * Math.sin(player.yaw) - dzg * Math.cos(player.yaw);
+    const pan = clamp(rightComp / Math.max(1, Math.hypot(rightComp, fwdComp)), -0.85, 0.85);
+    SFX.groan(clamp(0.3 - nearestGD * 0.009, 0.05, 0.28), pan);
   }
   // separation
   for (let i = 0; i < zombies.length; i++) {
@@ -2949,6 +3001,7 @@ function updateAmbientFx(dt) {
     }
     l.headMat.emissiveIntensity = 2.4 * v;
     l.smat.opacity = 0.3 * v;
+    if (l.coneMat) l.coneMat.opacity = 0.055 * v;
   }
   transientLight.intensity *= Math.exp(-9 * dt);
   if (transientLight.intensity < 0.02) transientLight.intensity = 0;
@@ -2968,29 +3021,38 @@ function updateAmbientFx(dt) {
 
 /* ================= main loop ================= */
 let lastTs = performance.now();
+const __fixedLoop = window.FixedLoop ? new window.FixedLoop(60, 4) : null;
 function animate(ts) {
   requestAnimationFrame(animate);
-  let dt = (ts - lastTs) / 1000;
+  let frameDt = (ts - lastTs) / 1000;
   lastTs = ts;
-  if (dt > 0.05) dt = 0.05;
-  if (dt < 0) dt = 0;
-  elapsed += dt;
+  if (frameDt > 0.1) frameDt = 0.1;
+  if (frameDt < 0) frameDt = 0;
   if (state === 'playing') {
-    updatePlayer(dt);
-    updateZombies(dt);
-    updateGameplay(dt);
-    updateParticles(dt);
-    updateTracers(dt);
+    // simulation always advances in exact 1/60 s steps (clamped, no spiral)
+    const stepOnce = (h) => {
+      elapsed += h;
+      updatePlayer(h);
+      updateZombies(h);
+      updateGameplay(h);
+      updateParticles(h);
+      updateTracers(h);
+    };
+    if (__fixedLoop) __fixedLoop.push(frameDt, stepOnce);
+    else { let rem = frameDt; while (rem > 0) { const h = Math.min(rem, 1 / 60); stepOnce(h); rem -= h; } }
     drawMinimap();
     drawCompass();
+    if (window.CrosshairUI) window.CrosshairUI.setMoveState(player.sprinting ? 1 : (Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 0.45 : 0));
     if ((animate._hudT || 0) <= 0) { updateHUD(); animate._hudT = 0.12; }
-    animate._hudT -= dt;
+    animate._hudT -= frameDt;
   } else if (state === 'paused' || state === 'over') {
-    updateParticles(dt * 0.3);
+    elapsed += frameDt;
+    updateParticles(frameDt * 0.3);
   } else {
     // menu / loading backdrop: gentle camera sway at spawn
-    updateAmbientFx(dt);
-    updateParticles(dt);
+    elapsed += frameDt;
+    updateAmbientFx(frameDt);
+    updateParticles(frameDt);
     camera.position.set(player.pos.x + Math.sin(elapsed * 0.07) * 3, 2.2, player.pos.z + 6);
     camera.rotation.set(-0.06, player.yaw + Math.sin(elapsed * 0.11) * 0.3, 0);
     vmGroup.visible = false;

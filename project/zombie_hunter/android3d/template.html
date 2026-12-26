@@ -26,22 +26,20 @@
     box-shadow: 0 6px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
     backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   }
-  #hudLeft { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 8px; }
-  #minimapWrap { padding: 6px; width: fit-content; }
-  #minimap { display: block; width: 132px; height: 132px; border-radius: 9px; }
-  @media (orientation: portrait) {
-    #minimap { width: 86px; height: 65px; }
-    #hpPanel { width: 124px; }
-    #hudCenter { width: 30vw; }
-    #wavePanel { min-width: 0; padding: 5px 8px; }
-    #waveText { font-size: 19px; }
-    #scorePanel, #ammoPanel { min-width: 96px; padding: 6px 10px; }
-    #scoreText { font-size: 19px; }
-    #ammoText { font-size: 21px; }
+  /* Top bar: one grid with explicit tracks so panels can never overlap.
+     Columns: minimap+vitals | compass | wave/score/ammo stats | pause. */
+  #hudTop {
+    position: absolute; top: calc(8px + env(safe-area-inset-top));
+    left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right));
+    display: grid; gap: 8px; align-items: start; pointer-events: none;
+    grid-template-columns: minmax(0, 150px) minmax(0, 1fr) auto 40px;
+    grid-template-areas: "left center stats pause";
   }
-  #hpPanel { padding: 9px 12px 10px; width: 172px; }
-  @media (orientation: portrait) { #hpPanel { width: 132px; } }
-  .label { font-size: 9.5px; letter-spacing: .22em; font-weight: 800; opacity: .72; display: flex; justify-content: space-between; }
+  #hudLeft { grid-area: left; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  #minimapWrap { padding: 5px; width: fit-content; max-width: 100%; overflow: hidden; }
+  #minimap { display: block; width: 140px; height: 105px; border-radius: 9px; }
+  #hpPanel { padding: 8px 11px 9px; width: 150px; max-width: 100%; min-width: 0; overflow: hidden; }
+  .label { font-size: 9.5px; letter-spacing: .22em; font-weight: 800; opacity: .72; display: flex; justify-content: space-between; white-space: nowrap; overflow: hidden; }
   .bar { height: 11px; border-radius: 7px; background: rgba(255,255,255,.12); overflow: hidden; margin-top: 5px; box-shadow: inset 0 1px 3px rgba(0,0,0,.6); }
   .bar > div { height: 100%; border-radius: 7px; transition: width .16s ease; }
   #hpFill { background: linear-gradient(90deg,#b3202c,#ff6a55); width: 100%; }
@@ -49,27 +47,46 @@
   .bar.stam { height: 6px; margin-top: 5px; }
   body.lowhp #hpPanel { border-color: rgba(255,80,60,.75); animation: hpPulse 1s infinite; }
   @keyframes hpPulse { 0%,100% { box-shadow: 0 0 0 rgba(255,60,40,0);} 50% { box-shadow: 0 0 22px rgba(255,60,40,.55);} }
-
-  #hudCenter { position: absolute; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 7px; width: min(46vw, 330px); }
-  #compass { width: 100%; height: 30px; }
-  #wavePanel { padding: 7px 18px 8px; text-align: center; min-width: 128px; }
-  #waveText { font-size: 24px; font-weight: 900; line-height: 1.12; letter-spacing: .06em; }
-  #zombText { font-size: 11.5px; font-weight: 700; opacity: .88; letter-spacing: .08em; }
-
-  #hudRight { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: calc(56px + env(safe-area-inset-right)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-  #scorePanel { padding: 8px 14px 9px; text-align: right; min-width: 124px; }
-  #scoreText { font-size: 23px; font-weight: 900; line-height: 1.15; color: #ffd98a; font-variant-numeric: tabular-nums; }
-  #ammoPanel { padding: 8px 14px 10px; text-align: right; min-width: 124px; }
-  #weaponText { font-size: 10px; letter-spacing: .2em; font-weight: 800; opacity: .8; }
-  #ammoText { font-size: 27px; font-weight: 900; line-height: 1.12; font-variant-numeric: tabular-nums; }
+  #hudCenter { grid-area: center; justify-self: center; width: min(320px, 100%); min-width: 0; overflow: hidden; }
+  #compassGlass { padding: 4px 8px; width: 100%; min-width: 0; overflow: hidden; }
+  #compass { width: 100%; height: 28px; display: block; }
+  #hudStats { grid-area: stats; display: flex; gap: 6px; min-width: 0; align-items: stretch; }
+  .stat { text-align: center; padding: 7px 10px 8px; min-width: 0; overflow: hidden; }
+  #wavePanel { min-width: 76px; }
+  #scorePanel { min-width: 84px; }
+  #ammoPanel { min-width: 104px; }
+  #waveText, #scoreText, #ammoText { font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #waveText { font-size: 23px; font-weight: 900; line-height: 1.12; letter-spacing: .04em; }
+  #zombText { font-size: 10.5px; font-weight: 800; opacity: .9; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #scoreText { font-size: 22px; font-weight: 900; line-height: 1.15; color: #ffd98a; }
+  #weaponText { font-size: 9.5px; letter-spacing: .18em; font-weight: 800; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #ammoText { font-size: 25px; font-weight: 900; line-height: 1.12; }
   #ammoText.low { color: #ff6a55; }
-  #reloadNote { font-size: 10.5px; font-weight: 800; letter-spacing: .16em; color: #ffcf6a; min-height: 13px; }
-
+  #reloadNote { font-size: 9.5px; font-weight: 800; letter-spacing: .1em; color: #ffcf6a; min-height: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #btnPause {
-    position: absolute; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right));
-    width: 40px; height: 40px; border-radius: 12px; pointer-events: auto; cursor: pointer;
+    grid-area: pause; justify-self: end; pointer-events: auto; cursor: pointer;
+    width: 40px; height: 40px; border-radius: 12px;
     color: #f3ead2; font-size: 15px; font-weight: 900; border: 1px solid rgba(255,255,255,.14);
     background: linear-gradient(160deg, rgba(16,20,30,.75), rgba(8,10,16,.65));
+  }
+  @media (orientation: portrait) {
+    #hudTop { grid-template-columns: minmax(0, 104px) minmax(0, 1fr) auto 34px; gap: 6px;
+      top: calc(6px + env(safe-area-inset-top)); left: calc(6px + env(safe-area-inset-left)); right: calc(6px + env(safe-area-inset-right)); }
+    #minimap { width: 94px; height: 70px; }
+    #hpPanel { width: 104px; padding: 6px 8px 7px; }
+    #compass { height: 22px; }
+    .stat { padding: 5px 6px 6px; }
+    #wavePanel { min-width: 58px; } #scorePanel { min-width: 66px; } #ammoPanel { min-width: 82px; }
+    #waveText { font-size: 17px; } #zombText { font-size: 8.5px; }
+    #scoreText { font-size: 16px; } #ammoText { font-size: 17px; }
+    #weaponText { font-size: 8px; } #reloadNote { font-size: 8px; }
+    #btnPause { width: 34px; height: 34px; font-size: 13px; }
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    #minimap { width: 104px; height: 78px; }
+    #hpPanel { width: 126px; }
+    .stat { padding: 5px 8px 6px; }
+    #waveText { font-size: 18px; } #scoreText { font-size: 18px; } #ammoText { font-size: 20px; }
   }
 
   #banner { position: fixed; top: 24%; left: 0; right: 0; z-index: 26; text-align: center; pointer-events: none; opacity: 0; }
@@ -88,7 +105,14 @@
   #hitmarker::before { left: 12px; top: 0; width: 4px; height: 28px; }
   #hitmarker::after { top: 12px; left: 0; height: 4px; width: 28px; }
   #hitmarker.crit::before, #hitmarker.crit::after { background: #ffb340; }
-  #crosshair { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,.85); box-shadow: 0 0 6px rgba(0,0,0,.8); z-index: 24; pointer-events: none; }
+  #crosshair { position: fixed; left: 50%; top: 50%; width: 0; height: 0; z-index: 24; pointer-events: none; --sp: 9px; --len: 9px; }
+  #crosshair .ch { position: absolute; background: rgba(255,255,255,.92); box-shadow: 0 0 5px rgba(0,0,0,.9); border-radius: 2px; }
+  #crosshair.fire .ch { background: #ffb36a; }
+  #crosshair .ch.t { width: 2px; height: var(--len); left: -1px; top: calc(-1 * (var(--sp) + var(--len))); }
+  #crosshair .ch.b { width: 2px; height: var(--len); left: -1px; top: var(--sp); }
+  #crosshair .ch.l { width: var(--len); height: 2px; top: -1px; left: calc(-1 * (var(--sp) + var(--len))); }
+  #crosshair .ch.r { width: var(--len); height: 2px; top: -1px; left: var(--sp); }
+  #crosshair .dot { position: absolute; width: 3px; height: 3px; left: -1.5px; top: -1.5px; border-radius: 50%; background: rgba(255,255,255,.95); box-shadow: 0 0 5px rgba(0,0,0,.9); }
 
   #popups { position: fixed; right: 16px; top: 34%; z-index: 25; pointer-events: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
   .popup { font-weight: 900; font-size: 17px; letter-spacing: .06em; color: #ffd98a; text-shadow: 0 2px 10px rgba(0,0,0,.9); animation: popFloat .95s ease forwards; }
@@ -111,22 +135,28 @@
   .joyNub { width: 56px; height: 56px; margin: -28px 0 0 -28px; background: rgba(255,255,255,.32); border: 2px solid rgba(255,255,255,.55); box-shadow: 0 4px 14px rgba(0,0,0,.4); }
   #touchBtns {
     position: fixed; z-index: 35;
-    right: calc(10px + env(safe-area-inset-right)); bottom: calc(12px + env(safe-area-inset-bottom));
-    display: grid; grid-template-columns: 60px 60px 92px; grid-auto-rows: 60px; gap: 10px; align-items: center;
+    right: calc(10px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom));
+    display: flex; align-items: flex-end; gap: 8px;
   }
+  .tcol { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  .trow { display: flex; gap: 6px; }
   .tbtn {
     border-radius: 50%; border: 1px solid rgba(255,255,255,.28); cursor: pointer;
-    background: rgba(12,16,26,.62); color: #f3ead2; font-weight: 900; font-size: 10.5px; letter-spacing: .07em;
+    background: rgba(12,16,26,.62); color: #f3ead2; font-weight: 900; font-size: 9.5px; letter-spacing: .05em;
     backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
-    width: 60px; height: 60px;
+    width: 52px; height: 52px; flex: 0 0 auto; white-space: nowrap; overflow: hidden;
   }
   .tbtn:active, .tbtn.on { background: rgba(232,182,76,.85); color: #1a1204; }
   #btnFire {
-    width: 92px; height: 92px; font-size: 15px; grid-row: span 2;
+    width: 88px; height: 88px; font-size: 15px; flex: 0 0 auto;
     background: radial-gradient(circle at 35% 30%, rgba(255,120,80,.85), rgba(160,30,20,.78));
     border-color: rgba(255,190,150,.55); box-shadow: 0 8px 26px rgba(220,70,30,.35);
   }
   #btnFire:active { background: radial-gradient(circle at 35% 30%, #ffc46a, #e04a26); }
+  @media (orientation: portrait) {
+    .tbtn { width: 50px; height: 50px; }
+    #btnFire { width: 84px; height: 84px; }
+  }
   @media (pointer: fine) { #touchBtns { display: none; } }
 
   /* ============ Overlays ============ */
@@ -175,39 +205,39 @@
 <div id="scene"></div>
 
 <div id="hud">
-  <div id="hudLeft">
-    <div class="glass" id="minimapWrap"><canvas id="minimap" width="264" height="264"></canvas></div>
-    <div class="glass" id="hpPanel">
-      <div class="label"><span>HEALTH</span><span id="hpText">100</span></div>
-      <div class="bar"><div id="hpFill"></div></div>
-      <div class="bar stam"><div id="stFill"></div></div>
+  <div id="hudTop">
+    <div id="hudLeft">
+      <div class="glass" id="minimapWrap"><canvas id="minimap" width="264" height="198"></canvas></div>
+      <div class="glass" id="hpPanel">
+        <div class="label"><span>HEALTH</span><span id="hpText">100</span></div>
+        <div class="bar"><div id="hpFill"></div></div>
+        <div class="bar stam"><div id="stFill"></div></div>
+      </div>
     </div>
+    <div id="hudCenter">
+      <div class="glass" id="compassGlass"><canvas id="compass" width="560" height="56"></canvas></div>
+    </div>
+    <div id="hudStats">
+      <div class="glass stat" id="wavePanel">
+        <div class="label" style="justify-content:center;">WAVE</div>
+        <div id="waveText">1</div>
+        <div id="zombText">0 LEFT</div>
+      </div>
+      <div class="glass stat" id="scorePanel">
+        <div class="label" style="justify-content:center;">SCORE</div>
+        <div id="scoreText">0</div>
+      </div>
+      <div class="glass stat" id="ammoPanel">
+        <div id="weaponText">SHOTGUN</div>
+        <div id="ammoText">6 / 30</div>
+        <div id="reloadNote"></div>
+      </div>
+    </div>
+    <button id="btnPause" type="button">&#10074;&#10074;</button>
   </div>
-
-  <div id="hudCenter">
-    <div class="glass" style="padding:4px 8px; width:100%;"><canvas id="compass" width="560" height="60"></canvas></div>
-    <div class="glass" id="wavePanel">
-      <div class="label" style="justify-content:center;">WAVE</div>
-      <div id="waveText">1</div>
-      <div id="zombText">0 LEFT</div>
-    </div>
-  </div>
-
-  <div id="hudRight">
-    <div class="glass" id="scorePanel">
-      <div class="label" style="justify-content:flex-end;">SCORE</div>
-      <div id="scoreText">0</div>
-    </div>
-    <div class="glass" id="ammoPanel">
-      <div id="weaponText">SHOTGUN</div>
-      <div id="ammoText">6 / 30</div>
-      <div id="reloadNote"></div>
-    </div>
-  </div>
-  <button id="btnPause" type="button">❚❚</button>
 </div>
 
-<div id="crosshair"></div>
+<div id="crosshair"><span class="ch t"></span><span class="ch b"></span><span class="ch l"></span><span class="ch r"></span><span class="dot"></span></div>
 <div id="hitmarker"></div>
 <div id="popups"></div>
 <div id="damageFlash"></div>
@@ -217,12 +247,20 @@
 <div id="joyLBase" class="joyBase"></div><div id="joyLNub" class="joyNub"></div>
 
 <div id="touchBtns">
-  <button class="tbtn" id="btnReload" type="button">RELOAD</button>
-  <button class="tbtn" id="btnGun" type="button">GUN</button>
+  <div class="tcol">
+    <div class="trow">
+      <button class="tbtn" id="btnReload" type="button">RELOAD</button>
+      <button class="tbtn" id="btnGun" type="button">GUN</button>
+    </div>
+    <div class="trow">
+      <button class="tbtn on" id="btnLight" type="button">LIGHT</button>
+      <button class="tbtn" id="btnJump" type="button">JUMP</button>
+    </div>
+    <div class="trow">
+      <button class="tbtn" id="btnCrouch" type="button">CROUCH</button>
+    </div>
+  </div>
   <button class="tbtn" id="btnFire" type="button">FIRE</button>
-  <button class="tbtn on" id="btnLight" type="button">LIGHT</button>
-  <button class="tbtn" id="btnJump" type="button">JUMP</button>
-  <button class="tbtn" id="btnCrouch" type="button">CROUCH</button>
 </div>
 
 <div class="overlay" id="loadingScreen">
@@ -263,6 +301,7 @@
 
 <script>/*__THREE_INLINE__*/</script>
 <script>window.__PHOTO_DATA__=/*__PHOTO_DATA__*/{};</script>
+<script>/*__MODULES_INLINE__*/</script>
 <script>/*__GAME_JS__*/</script>
 </body>
 </html>
