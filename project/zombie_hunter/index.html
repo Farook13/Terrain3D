@@ -70,8 +70,11 @@
     background: linear-gradient(160deg, rgba(16,20,30,.75), rgba(8,10,16,.65));
   }
   @media (orientation: portrait) {
-    #hudTop { grid-template-columns: minmax(0, 104px) minmax(0, 1fr) auto 34px; gap: 6px;
+    /* two rows: minimap | compass | pause on top, stat cards right-aligned below */
+    #hudTop { grid-template-columns: minmax(0, 104px) minmax(0, 1fr) 34px; gap: 6px;
+      grid-template-areas: "left center pause" "left stats stats";
       top: calc(6px + env(safe-area-inset-top)); left: calc(6px + env(safe-area-inset-left)); right: calc(6px + env(safe-area-inset-right)); }
+    #hudStats { justify-content: flex-end; }
     #minimap { width: 94px; height: 70px; }
     #hpPanel { width: 104px; padding: 6px 8px 7px; }
     #compass { height: 22px; }
@@ -142,7 +145,7 @@
   .trow { display: flex; gap: 6px; }
   .tbtn {
     border-radius: 50%; border: 1px solid rgba(255,255,255,.28); cursor: pointer;
-    background: rgba(12,16,26,.62); color: #f3ead2; font-weight: 900; font-size: 9.5px; letter-spacing: .05em;
+    background: rgba(12,16,26,.48); color: #f3ead2; font-weight: 900; font-size: 9.5px; letter-spacing: .05em;
     backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
     width: 52px; height: 52px; flex: 0 0 auto; white-space: nowrap; overflow: hidden;
   }
@@ -1483,9 +1486,30 @@ function buildGround() {
   const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xcfe0ff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.85, fog: false }));
   stars.name = 'stars';
   scene.add(stars);
-  const moon = new THREE.Mesh(new THREE.CircleGeometry(16, 32), new THREE.MeshBasicMaterial({ color: 0xdfe9ff, fog: false }));
+  const moonTex = canvasTex(256, 256, (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    const gr = g.createRadialGradient(108, 104, 10, 128, 128, 124);
+    gr.addColorStop(0, '#f4f8ff'); gr.addColorStop(0.75, '#d7e2f2'); gr.addColorStop(1, '#b9c6dc');
+    g.fillStyle = gr;
+    g.beginPath(); g.arc(128, 128, 122, 0, TAU); g.fill();
+    g.save();
+    g.beginPath(); g.arc(128, 128, 122, 0, TAU); g.clip();
+    blotches(g, w, h, 46, ['#aebdd2', '#c3d0e2'], 8, 44, 0.35);
+    for (let i = 0; i < 170; i++) {
+      const a = rand(0, TAU), rr = Math.sqrt(Math.random()) * 112;
+      g.fillStyle = 'rgba(140,155,180,' + rand(0.15, 0.4) + ')';
+      g.beginPath(); g.arc(128 + Math.cos(a) * rr, 128 + Math.sin(a) * rr, rand(1.5, 5), 0, TAU); g.fill();
+    }
+    g.restore();
+  });
+  moonTex.wrapS = moonTex.wrapT = THREE.ClampToEdgeWrapping;
+  const moon = new THREE.Mesh(new THREE.CircleGeometry(16, 32), new THREE.MeshBasicMaterial({ map: moonTex, transparent: true, fog: false }));
   moon.name = 'moon';
   scene.add(moon);
+  const moonHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: TEX.glow, color: 0xaec6ee, transparent: true, opacity: 0.35, fog: false, depthWrite: false }));
+  moonHalo.scale.set(58, 58, 1);
+  moonHalo.name = 'moonHalo';
+  scene.add(moonHalo);
 }
 
 const BUILDINGS = [
@@ -1912,8 +1936,8 @@ function buildProps() {
     const spr = new THREE.Sprite(smat);
     spr.scale.set(1.7, 1.7, 1); spr.position.y = 4.65;
     g3.add(spr);
-    const coneMat = new THREE.MeshBasicMaterial({ color: 0xffb45e, transparent: true, opacity: 0.055, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.7, 4.4, 18, 1, true), coneMat);
+    const coneMat = new THREE.MeshBasicMaterial({ color: 0xffb45e, transparent: true, opacity: 0.032, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(2.3, 4.4, 18, 1, true), coneMat);
     cone.position.y = 2.35;
     g3.add(cone);
     if (ls[2] === 1 && i < 4) {
@@ -3264,9 +3288,12 @@ function updatePlayer(dt) {
   recoil = Math.max(0, recoil - dt * 0.55);
   const bobX = Math.sin(player.bobPh * 0.5) * 0.008 * (hSpeed > 0.4 ? 1 : 0);
   const bobYv = Math.abs(Math.sin(player.bobPh)) * 0.012 * (hSpeed > 0.4 ? 1 : 0);
-  const vmX = camera.aspect < 0.9 ? 0.19 : 0.27;
-  const vmZ = camera.aspect < 0.9 ? -0.58 : -0.5;
-  vmGroup.position.set(vmX + bobX, -0.24 - bobYv - (crouching ? 0.03 : 0), vmZ + recoil * 0.55);
+  const portraitVm = camera.aspect < 0.9;
+  const vmX = portraitVm ? 0.17 : 0.27;
+  const vmY = portraitVm ? -0.31 : -0.24;
+  const vmZ = portraitVm ? -0.62 : -0.5;
+  vmGroup.scale.setScalar(portraitVm ? 0.58 : 0.78);
+  vmGroup.position.set(vmX + bobX, vmY - bobYv - (crouching ? 0.03 : 0), vmZ + recoil * 0.55);
   let vmRotX = recoil * 1.1;
   if (reloadT > 0) {
     const p = 1 - reloadT / reloadDur;
@@ -3582,7 +3609,7 @@ function updateAmbientFx(dt) {
     }
     l.headMat.emissiveIntensity = 2.4 * v;
     l.smat.opacity = 0.3 * v;
-    if (l.coneMat) l.coneMat.opacity = 0.055 * v;
+    if (l.coneMat) l.coneMat.opacity = 0.032 * v;
   }
   transientLight.intensity *= Math.exp(-9 * dt);
   if (transientLight.intensity < 0.02) transientLight.intensity = 0;
@@ -3597,6 +3624,8 @@ function updateAmbientFx(dt) {
   if (moon) {
     moon.position.set(player.pos.x - 170, 165, player.pos.z - 260);
     moon.lookAt(camera.position);
+    const mh = scene.getObjectByName('moonHalo');
+    if (mh) mh.position.copy(moon.position);
   }
 }
 
@@ -3685,6 +3714,7 @@ async function loadPhotoTextures() {
     TEX.brick = building;
     MAT.brick.map = building;
     MAT.brick.normalScale.set(0.3, 0.3);
+    MAT.brick.color.set(0xd8c8ae);
     MAT.brick.needsUpdate = true;
     MAT.concrete.map = building;
     MAT.concrete.color.set(0x8f8f8f);

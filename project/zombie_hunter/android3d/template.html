@@ -70,8 +70,11 @@
     background: linear-gradient(160deg, rgba(16,20,30,.75), rgba(8,10,16,.65));
   }
   @media (orientation: portrait) {
-    #hudTop { grid-template-columns: minmax(0, 104px) minmax(0, 1fr) auto 34px; gap: 6px;
+    /* two rows: minimap | compass | pause on top, stat cards right-aligned below */
+    #hudTop { grid-template-columns: minmax(0, 104px) minmax(0, 1fr) 34px; gap: 6px;
+      grid-template-areas: "left center pause" "left stats stats";
       top: calc(6px + env(safe-area-inset-top)); left: calc(6px + env(safe-area-inset-left)); right: calc(6px + env(safe-area-inset-right)); }
+    #hudStats { justify-content: flex-end; }
     #minimap { width: 94px; height: 70px; }
     #hpPanel { width: 104px; padding: 6px 8px 7px; }
     #compass { height: 22px; }
@@ -142,7 +145,7 @@
   .trow { display: flex; gap: 6px; }
   .tbtn {
     border-radius: 50%; border: 1px solid rgba(255,255,255,.28); cursor: pointer;
-    background: rgba(12,16,26,.62); color: #f3ead2; font-weight: 900; font-size: 9.5px; letter-spacing: .05em;
+    background: rgba(12,16,26,.48); color: #f3ead2; font-weight: 900; font-size: 9.5px; letter-spacing: .05em;
     backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
     width: 52px; height: 52px; flex: 0 0 auto; white-space: nowrap; overflow: hidden;
   }
