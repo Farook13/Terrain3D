@@ -2093,8 +2093,75 @@ function buildViewmodels() {
   muzzleFlashMesh.visible = false;
   scene.add(muzzleFlashMesh);
 }
+let playerMeshParts = null, playerMuzzleRef = null;
+function buildPlayerMesh() {
+  const jacket = std({ map: TEX.cloth, color: 0x5a6148, normalMap: TEX_N.cloth, normalScale: new THREE.Vector2(0.3, 0.3), roughness: 0.95 });
+  const skinM = std({ map: TEX.skin, color: 0xd8bfa4, roughness: 0.8 });
+  const pantsM = std({ map: TEX.cloth, color: 0x3c3f45, roughness: 1 });
+  const darkM = std({ color: 0x23211e, roughness: 0.7 });
+  const gunMetal = std({ map: TEX.rust, color: 0x6a7076, roughness: 0.5, metalness: 0.8 });
+  const gunWood = std({ map: TEX.wood, color: 0x9a7a54, roughness: 0.8 });
+  const g = new THREE.Group();
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.68, 0.32), jacket);
+  torso.position.y = 1.26; torso.castShadow = true; g.add(torso);
+  const hips = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 0.3), pantsM);
+  hips.position.y = 0.92; g.add(hips);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), skinM);
+  head.scale.set(1, 1.15, 1); head.position.y = 1.8; head.castShadow = true; g.add(head);
+  const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.21, 0.1, 12), jacket);
+  capTop.position.y = 1.94; g.add(capTop);
+  const brim = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, 0.16), jacket);
+  brim.position.set(0, 1.9, 0.22); g.add(brim);
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.52, 0.2), std({ map: TEX.cloth, color: 0x6b6248, roughness: 1 }));
+  pack.position.set(0, 1.3, -0.27); pack.castShadow = true; g.add(pack);
+  function limb(mat, x, y, wdt, len) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, 0);
+    const geo = new THREE.BoxGeometry(wdt, len, wdt);
+    geo.translate(0, -len / 2, 0);
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    pivot.add(m);
+    g.add(pivot);
+    return pivot;
+  }
+  const armL = limb(jacket, -0.34, 1.52, 0.15, 0.62);
+  const armR = limb(jacket, 0.34, 1.52, 0.15, 0.62);
+  const legL = limb(pantsM, -0.16, 0.92, 0.19, 0.85);
+  const legR = limb(pantsM, 0.16, 0.92, 0.19, 0.85);
+  [legL, legR].forEach(leg => {
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.3), darkM);
+    boot.position.set(0, -0.85, 0.05);
+    leg.add(boot);
+  });
+  armL.rotation.x = -1.15;
+  armR.rotation.x = -1.3;
+  const sg = new THREE.Group();
+  const recv = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.42), gunMetal);
+  sg.add(recv);
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.55, 8), gunMetal);
+  barrel.rotation.x = Math.PI / 2; barrel.position.set(0.02, 0.04, 0.5); sg.add(barrel);
+  const pump2 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.2), gunWood);
+  pump2.position.set(0.02, -0.02, 0.42); sg.add(pump2);
+  const stock2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.14, 0.3), gunWood);
+  stock2.position.set(0.02, -0.04, -0.3); stock2.rotation.x = 0.3; sg.add(stock2);
+  sg.position.set(0.18, 1.42, 0.3);
+  g.add(sg);
+  const pistol = new THREE.Group();
+  const slide2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.09, 0.32), gunMetal);
+  slide2.position.set(0, 0, 0.08); pistol.add(slide2);
+  const grip2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.1), gunWood);
+  grip2.position.set(0, -0.11, -0.06); grip2.rotation.x = 0.35; pistol.add(grip2);
+  pistol.position.set(0.18, 1.42, 0.32);
+  g.add(pistol);
+  playerMuzzleRef = new THREE.Object3D();
+  playerMuzzleRef.position.set(0.2, 1.46, 1.08);
+  g.add(playerMuzzleRef);
+  scene.add(g);
+  playerMeshParts = { group: g, armL, armR, legL, legR, sg, pistol };
+}
 function muzzleWorldPos() {
-  const ref = weaponName === 'shotgun' ? muzzleRefShot : muzzleRefPistol;
+  const ref = (viewMode === '25d' && playerMuzzleRef) ? playerMuzzleRef : (weaponName === 'shotgun' ? muzzleRefShot : muzzleRefPistol);
   const v = V3();
   ref.getWorldPosition(v);
   return v;
@@ -2112,6 +2179,8 @@ const player = {
   lastHurt: -99, shake: 0, dead: false
 };
 const PLAYER_R = 0.38;
+let viewMode = '25d'; // '25d' = oblique follow cam, 'fps' = first person
+const camSm = V3(98, 14, 118);
 let jumpQueued = false;
 let triggerHeld = false;
 
@@ -2725,6 +2794,17 @@ function switchWeapon(to) {
   SFX.switchW();
   updateHUD();
 }
+function toggleViewMode() {
+  viewMode = viewMode === '25d' ? 'fps' : '25d';
+  const b = $('btnCam');
+  if (b) { b.textContent = viewMode === '25d' ? '2.5D' : '3D'; b.classList.toggle('on', viewMode === 'fps'); }
+  if (viewMode === '25d') {
+    const fhx = -Math.sin(player.yaw), fhz = -Math.cos(player.yaw);
+    camSm.set(player.pos.x - fhx * 15, player.pos.y + 11.5, player.pos.z - fhz * 15);
+  }
+  if (window.CrosshairUI) window.CrosshairUI.kick(2);
+}
+if ($('btnCam')) $('btnCam').addEventListener('click', () => toggleViewMode());
 function toggleFlash() {
   flashOn = !flashOn;
   flashlight.visible = flashOn;
@@ -2752,10 +2832,18 @@ function fireWeapon() {
   if (weaponName === 'shotgun') SFX.shotgun(); else SFX.pistol();
   hearNoise(player.pos.x, player.pos.z, w.noise);
   // eject brass
-  camera.getWorldPosition(_org);
-  camera.getWorldDirection(_fwd);
-  _right.setFromMatrixColumn(camera.matrixWorld, 0);
-  _up.setFromMatrixColumn(camera.matrixWorld, 1);
+  if (viewMode === '25d') {
+    _org.set(player.pos.x, player.pos.y + player.eye, player.pos.z);
+    const cp2 = Math.cos(player.pitch);
+    _fwd.set(-Math.sin(player.yaw) * cp2, Math.sin(player.pitch), -Math.cos(player.yaw) * cp2).normalize();
+    _right.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw));
+    _up.crossVectors(_right, _fwd);
+  } else {
+    camera.getWorldPosition(_org);
+    camera.getWorldDirection(_fwd);
+    _right.setFromMatrixColumn(camera.matrixWorld, 0);
+    _up.setFromMatrixColumn(camera.matrixWorld, 1);
+  }
   const muzzle = muzzleWorldPos();
   burst(_tmp.copy(_org).addScaledVector(_right, 0.3).addScaledVector(_up, -0.18), 0xd8a83c, weaponName === 'shotgun' ? 5 : 2, 1.2, 0.45, 0.025, 9); // shell ejection
 
@@ -2838,6 +2926,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Digit1') switchWeapon('shotgun');
   if (e.code === 'Digit2') switchWeapon('pistol');
   if (e.code === 'Space') jumpQueued = true;
+  if (e.code === 'KeyV') toggleViewMode();
   if (e.code === 'Escape') pauseGame();
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
@@ -3036,7 +3125,7 @@ function updatePlayer(dt) {
   player.eye = window.Capsule ? window.Capsule.approach(player.eye, targetEye, dt, 10) : lerp(player.eye, targetEye, 1 - Math.exp(-10 * dt));
 
   // sprint FOV kick
-  const targetFov = (player.sprinting && hSpeed > 4) ? 82 : 75;
+  const targetFov = viewMode === '25d' ? ((player.sprinting && hSpeed > 4) ? 62 : 55) : ((player.sprinting && hSpeed > 4) ? 82 : 75);
   if (Math.abs(camera.fov - targetFov) > 0.1) {
     camera.fov = lerp(camera.fov, targetFov, 1 - Math.exp(-6 * dt));
     camera.updateProjectionMatrix();
@@ -3047,20 +3136,53 @@ function updatePlayer(dt) {
     player.hp = Math.min(40, player.hp + 5 * dt);
   }
 
-  // camera transform
+  // camera transform: 2.5D follow cam (default) or first-person
   player.shake = Math.max(0, player.shake - dt * 2.2);
   const sh = player.shake * 0.035;
-  camera.position.set(
-    player.pos.x + rand(-sh, sh),
-    player.pos.y + player.eye + player.bobY + rand(-sh, sh) * 0.6,
-    player.pos.z
-  );
   const lean = -strafeIn * 0.012;
-  camera.rotation.set(
-    player.pitch + rand(-sh, sh) * 0.5,
-    player.yaw,
-    lean + rand(-sh, sh) * 0.3
-  );
+  if (viewMode === '25d') {
+    const fhx = -Math.sin(player.yaw), fhz = -Math.cos(player.yaw);
+    const desX = player.pos.x - fhx * 15 + rand(-sh, sh) * 6;
+    const desY = player.pos.y + 11.5 + rand(-sh, sh) * 4;
+    const desZ = player.pos.z - fhz * 15 + rand(-sh, sh) * 6;
+    const cf = 1 - Math.exp(-6 * dt);
+    camSm.x += (desX - camSm.x) * cf;
+    camSm.y += (desY - camSm.y) * cf;
+    camSm.z += (desZ - camSm.z) * cf;
+    camera.position.copy(camSm);
+    camera.lookAt(player.pos.x + fhx * 5, player.pos.y + 1.2 + player.pitch * 2.5 + rand(-sh, sh) * 3, player.pos.z + fhz * 5);
+    camera.rotation.z += lean + rand(-sh, sh) * 0.3;
+  } else {
+    camera.position.set(
+      player.pos.x + rand(-sh, sh),
+      player.pos.y + player.eye + player.bobY + rand(-sh, sh) * 0.6,
+      player.pos.z
+    );
+    camera.rotation.set(
+      player.pitch + rand(-sh, sh) * 0.5,
+      player.yaw,
+      lean + rand(-sh, sh) * 0.3
+    );
+  }
+  // survivor character (2.5D only): walk-cycle legs, gun-forward arms, recoil kick
+  if (playerMeshParts) {
+    const pm = playerMeshParts;
+    pm.group.visible = viewMode === '25d';
+    if (pm.group.visible) {
+      pm.group.position.set(player.pos.x, player.pos.y + player.bobY * 0.7, player.pos.z);
+      pm.group.rotation.y = player.yaw + Math.PI;
+      const sw2 = Math.sin(player.bobPh) * (hSpeed > 0.4 ? 0.55 : 0.08);
+      pm.legL.rotation.x = sw2;
+      pm.legR.rotation.x = -sw2;
+      pm.armL.rotation.x = -1.15 + Math.sin(player.bobPh) * 0.05 - recoil * 0.4;
+      pm.armR.rotation.x = -1.3 - recoil * 0.5;
+      pm.sg.visible = weaponName === 'shotgun';
+      pm.pistol.visible = weaponName === 'pistol';
+      pm.sg.position.z = 0.3 - recoil * 0.35;
+      pm.pistol.position.z = 0.32 - recoil * 0.35;
+      pm.group.scale.y = crouching ? 0.78 : 1;
+    }
+  }
 
   // viewmodel animation
   recoil = Math.max(0, recoil - dt * 0.55);
@@ -3466,7 +3588,7 @@ function animate(ts) {
     camera.rotation.set(-0.06, player.yaw + Math.sin(elapsed * 0.11) * 0.3, 0);
     vmGroup.visible = false;
   }
-  if (state === 'playing') vmGroup.visible = true;
+  if (state === 'playing') vmGroup.visible = viewMode !== '25d';
   renderer.render(scene, camera);
 }
 
@@ -3707,6 +3829,7 @@ async function boot() {
   await nextFrame();
   setProgress(86, 'Loading weapons\u2026');
   buildViewmodels();
+  buildPlayerMesh();
   await nextFrame();
   setProgress(94, 'Waking the hunter\u2026');
   resetGame(false);
