@@ -647,6 +647,14 @@ TEX.tire = canvasTex(256, 256, (g, w, h) => {
   grain(g, w, h, 900, ['#0a0a0b', '#2e2e30'], 0.7, 1.8, 0.7);
 }, 6, 1);
 
+TEX.moss = canvasTex(512, 512, (g, w, h) => {
+  g.fillStyle = '#33401f'; g.fillRect(0, 0, w, h);
+  blotches(g, w, h, 300, ['#41542a', '#55663a', '#2c3a1e', '#66783f'], 6, 46, 0.5);
+  blotches(g, w, h, 160, ['#77854c', '#202c14'], 3, 18, 0.45);
+  crackLines(g, w, h, 30, 'rgba(16,22,10,0.5)', 1.2, 26);
+  grain(g, w, h, 3200, ['#5d6e3e', '#232f16'], 0.7, 2.0, 0.7);
+}, 3, 3);
+
 /* derived PBR maps: normal (from luminance) + roughness variation */
 const TEX_N = {}, TEX_R = {};
 function derivePBR(key, strength, roughBase) {
@@ -667,6 +675,7 @@ derivePBR('cloth', 0.28, 195);
 derivePBR('skin', 0.35, 200);
 derivePBR('bark', 0.55, 215);
 derivePBR('tire', 0.6, 210);
+derivePBR('moss', 0.5, 200);
 
 function labelTexture(text, color) {
   return canvasTex(512, 128, (g, w, h) => {
@@ -923,6 +932,65 @@ function buildGround() {
     peb.instanceMatrix.needsUpdate = true;
     peb.castShadow = true; peb.receiveShadow = true;
     worldGroup.add(peb);
+  }
+
+  // gravel courts & mossy patches (uploaded Gravel022 / Moss004 pack)
+  {
+    const fadeTex = canvasTex(256, 256, (g, w, h) => {
+      const rg = g.createRadialGradient(128, 128, 30, 128, 128, 126);
+      rg.addColorStop(0, '#ffffff'); rg.addColorStop(0.75, '#ffffff'); rg.addColorStop(1, '#000000');
+      g.fillStyle = rg; g.fillRect(0, 0, w, h);
+    });
+    fadeTex.wrapS = fadeTex.wrapT = THREE.ClampToEdgeWrapping;
+    function groundPatch(x, z, r, mat, y) {
+      const geo = new THREE.PlaneGeometry(r * 2, r * 2, 36, 36);
+      geo.rotateX(-Math.PI / 2);
+      if (mat.aoMap) geo.setAttribute('uv2', geo.attributes.uv);
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y || 0.03, z);
+      m.receiveShadow = true;
+      worldGroup.add(m);
+      return m;
+    }
+    function cloneRep(t, rep) {
+      if (!t) return null;
+      const c = t.clone(); c.repeat.set(rep, rep); c.needsUpdate = true;
+      return c;
+    }
+    function gravelMat(rep) {
+      return std({
+        map: cloneRep(TEX.gravel, rep),
+        displacementMap: cloneRep(TEX.gravelDisp, rep),
+        displacementScale: 0.14, displacementBias: -0.07,
+        roughnessMap: cloneRep(TEX.gravelRough, rep),
+        aoMap: cloneRep(TEX.gravelAO, rep),
+        alphaMap: fadeTex, transparent: true, roughness: 1
+      });
+    }
+    if (TEX.gravel) {
+      groundPatch(204, 144, 20, gravelMat(15), 0.045);     // quarry floor
+      groundPatch(127.5, 88, 3.6, gravelMat(3), 0.04);     // well plaza
+      groundPatch(64.5, 74, 5.5, gravelMat(4.5), 0.035);   // safehouse yard
+      groundPatch(164.5, 128, 7.5, gravelMat(6), 0.035);   // gas forecourt
+      groundPatch(143.5, 53.5, 5, gravelMat(4), 0.035);    // church front path
+      groundPatch(32, 37, 6, gravelMat(5), 0.035);         // cemetery around the mausoleum
+    }
+    function mossMat(rep) {
+      return std({
+        map: cloneRep(TEX.moss, rep),
+        normalMap: cloneRep(TEX_N.moss, rep),
+        normalScale: new THREE.Vector2(0.5, 0.5),
+        roughnessMap: cloneRep(TEX.mossRough || TEX_R.moss, rep),
+        alphaMap: fadeTex, transparent: true, roughness: 1
+      });
+    }
+    groundPatch(14, 133, 4.5, mossMat(3), 0.05);           // pond shores
+    groundPatch(52, 133, 4.5, mossMat(3), 0.05);
+    groundPatch(33, 117, 4.5, mossMat(3), 0.05);
+    groundPatch(33, 149, 4.5, mossMat(3), 0.05);
+    groundPatch(127.5, 88, 2.4, mossMat(2), 0.055);        // damp ring at the well
+    groundPatch(143.5, 51, 4, mossMat(3), 0.04);           // church base
+    groundPatch(32, 35, 3.5, mossMat(2.5), 0.04);          // mausoleum base
   }
 
   // pond (west)
@@ -2073,7 +2141,7 @@ const GEO = {
   eye: new THREE.SphereGeometry(0.032, 6, 6)
 };
 GEO.head.scale(1, 1.15, 1);
-const clothTexShared = TEX.cloth; // woven fabric under cloth colours
+let clothTexShared = TEX.cloth; // woven fabric under cloth colours (swapped to uploaded Fabric032 when it loads)
 function makeZombieMesh(type) {
   const def = ZDEF[type];
   const s = def.scale;
@@ -3554,6 +3622,25 @@ async function loadPhotoTextures() {
     MAT.glassDark.color.set(0x8a97a8);
     MAT.winDark.needsUpdate = true;
     MAT.glassDark.needsUpdate = true;
+  }
+  const gravel = await photoTex('gravel', 6, 6);
+  if (gravel) TEX.gravel = gravel;
+  const gravelDisp = await photoTex('gravelDisp', 6, 6);
+  if (gravelDisp) TEX.gravelDisp = gravelDisp;
+  const gravelRough = await photoTex('gravelRough', 6, 6);
+  if (gravelRough) TEX.gravelRough = gravelRough;
+  const gravelAO = await photoTex('gravelAO', 6, 6);
+  if (gravelAO) TEX.gravelAO = gravelAO;
+  const mossRough = await photoTex('mossRough', 3, 3);
+  if (mossRough) TEX.mossRough = mossRough;
+  const fabric = await photoTex('fabric', 1, 1);
+  if (fabric) {
+    TEX.fabric = fabric;
+    TEX.cloth = fabric;
+    clothTexShared = fabric;
+    const sbTex = fabric.clone(); sbTex.repeat.set(2, 1); sbTex.needsUpdate = true;
+    MAT.sandbag.map = sbTex;
+    MAT.sandbag.needsUpdate = true;
   }
   const fire = await photoTex('fire', 1, 1);
   if (fire) { MAT.flame.map = fire; MAT.flame.needsUpdate = true; }
